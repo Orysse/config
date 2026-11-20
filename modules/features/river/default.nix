@@ -50,7 +50,7 @@
             builtins.replaceStrings
               [ "WALLPAPER_PATH" "SCREENSHOT_SCRIPT" "SCREENSHOT_FULL_SCRIPT" "POLKIT_AGENT" ]
               [
-                "${./terra-nova-everforest.jpg}"
+                "${./mascuradar.jpg}"
                 "${screenshotScript}"
                 "${screenshotFullScript}"
                 "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1"

@@ -20,6 +20,7 @@
       labHost
       # security
       gaming
+      media
     ];
   };
 }
