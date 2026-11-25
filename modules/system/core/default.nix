@@ -10,8 +10,15 @@
         locale
         zram
       ];
+      palette = import ../systemTheme/_palette.nix;
+      names = builtins.filter (n: n != "ansi") (builtins.attrNames palette);
+      vividTheme = pkgs.writeText "vivid-everforest.yml" (
+        builtins.replaceStrings (map (n: "@${n}@") names) (map (n: palette.${n}) names) (
+          builtins.readFile ../systemTheme/vivid-everforest.yml
+        )
+      );
       lsColors = pkgs.runCommand "everforest-ls-colors" { } ''
-        ${lib.getExe pkgs.vivid} generate ${../systemTheme/vivid-everforest.yml} > $out
+        ${lib.getExe pkgs.vivid} generate ${vividTheme} > $out
       '';
     in
     {

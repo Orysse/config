@@ -1,4 +1,8 @@
-{ ... }: {
+{ ... }:
+let
+  palette = import ./_palette.nix;
+in
+{
   flake.nixosModules.systemTheme =
     {
       pkgs,
@@ -17,6 +21,8 @@
         pkgs.everforest-cursors
         pkgs.everforest-gtk-theme
       ];
+
+      console.colors = palette.ansi;
 
       environment.sessionVariables = {
         GTK_THEME = gtkThemeName;

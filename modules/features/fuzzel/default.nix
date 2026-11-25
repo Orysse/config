@@ -3,6 +3,9 @@
   moduleWithSystem,
   ...
 }:
+let
+  palette = import ../../system/systemTheme/_palette.nix;
+in
 {
   flake.nixosModules.fuzzel = moduleWithSystem (
     { self', ... }:
@@ -17,14 +20,15 @@
       packages.fuzzel = inputs.wrappers.wrappers.fuzzel.wrap {
         inherit pkgs;
         settings = {
+          main.font = "IBM Plex Sans:size=12,Symbols Nerd Font:size=12";
           colors = {
-            background = "2d353bff";
-            text = "d3c6aaff";
-            match = "a7c080ff";
-            selection = "3d484dff";
-            selection-text = "d3c6aaff";
-            selection-match = "a7c080ff";
-            border = "a7c080ff";
+            background = "${palette.bg0}ff";
+            text = "${palette.fg}ff";
+            match = "${palette.green}ff";
+            selection = "${palette.bg2}ff";
+            selection-text = "${palette.fg}ff";
+            selection-match = "${palette.green}ff";
+            border = "${palette.green}ff";
           };
         };
       };

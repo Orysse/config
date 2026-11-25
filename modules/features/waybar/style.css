@@ -1,5 +1,5 @@
 * {
-  font-family: "IosevkaTerm Nerd Font";
+  font-family: "IBM Plex Sans", "Symbols Nerd Font";
   font-size: 16px;
   border: none;
   border-radius: 0;
@@ -8,8 +8,8 @@
 }
 
 window#waybar {
-  background: #2d353b;
-  color: #d3c6aa;
+  background: @bg0;
+  color: @fg;
 }
 
 #tags {
@@ -38,27 +38,27 @@ window#waybar {
 #memory,
 #battery,
 #clock {
-  border-left: 1px solid #4a555b;
+  border-left: 1px solid @bg3;
 }
 
 #tags button {
   padding: 0 3px;
-  color: #7a8478;
+  color: @grey0;
   background: transparent;
   box-shadow: none;
 }
 
 /* Later rules win: occupied first so focused and urgent override it. */
 #tags button.occupied {
-  color: #a7c080;
+  color: @green;
 }
 
 #tags button.focused {
-  color: #d3c6aa;
+  color: @fg;
 }
 
 #tags button.urgent {
-  color: #e67e80;
+  color: @red;
 }
 
 #workspaces {
@@ -67,21 +67,21 @@ window#waybar {
 
 #workspaces button {
   padding: 0 3px;
-  color: #7a8478;
+  color: @grey0;
   background: transparent;
   box-shadow: none;
 }
 
 #workspaces button.active {
-  color: #d3c6aa;
+  color: @fg;
 }
 
 #workspaces button.focused {
-  color: #a7c080;
+  color: @green;
 }
 
 #workspaces button.urgent {
-  color: #e67e80;
+  color: @red;
 }
 
 /* The empty workspace niri keeps at the bottom, unless you are on it. GTK CSS has no display: none. */
@@ -92,36 +92,36 @@ window#waybar {
 }
 
 #mpris {
-  color: #d699b6;
+  color: @purple;
 }
 #network {
-  color: #7fbbb3;
+  color: @blue;
 }
 #network.disconnected {
-  color: #e67e80;
+  color: @red;
 }
 #custom-wireguard {
-  color: #a7c080;
+  color: @green;
 }
 #cpu {
-  color: #83c092;
+  color: @aqua;
 }
 #memory {
-  color: #7fbbb3;
+  color: @blue;
 }
 #battery {
-  color: #dbbc7f;
+  color: @yellow;
 }
 #battery.charging {
-  color: #a7c080;
+  color: @green;
 }
 #battery.warning:not(.charging) {
-  color: #e69875;
+  color: @orange;
 }
 #battery.critical:not(.charging) {
-  color: #e67e80;
+  color: @red;
 }
 
 #clock {
-  color: #d3c6aa;
+  color: @fg;
 }

@@ -3,6 +3,9 @@
   moduleWithSystem,
   ...
 }:
+let
+  palette = import ../../system/systemTheme/_palette.nix;
+in
 {
   flake.nixosModules.tmux = moduleWithSystem (
     { self', ... }:
@@ -48,14 +51,14 @@
             bind -r C-k resize-pane -U 1
             bind -r C-l resize-pane -R 1
 
-            set -g pane-border-style "fg=#475258"
-            set -g pane-active-border-style "fg=#a7c080"
-            set -g message-style "bg=default,fg=#e67e80"
-            set -g message-command-style "bg=default,fg=#7fbbb3"
-            set -g mode-style "bg=#a7c080,fg=#2d353b"
-            set -g popup-border-style "fg=#a7c080"
+            set -g pane-border-style "fg=#${palette.bg3}"
+            set -g pane-active-border-style "fg=#${palette.green}"
+            set -g message-style "bg=default,fg=#${palette.red}"
+            set -g message-command-style "bg=default,fg=#${palette.blue}"
+            set -g mode-style "bg=#${palette.green},fg=#${palette.bg0}"
+            set -g popup-border-style "fg=#${palette.green}"
             set -g popup-border-lines rounded
-            set -g clock-mode-colour "#a7c080"
+            set -g clock-mode-colour "#${palette.green}"
           '';
 
           plugins = with pkgs.tmuxPlugins; [
@@ -83,10 +86,10 @@
               configBefore = ''
                 set -g @tmux-dotbar-bg "default"
                 set -g @tmux-dotbar-bg-prefix "default"
-                set -g @tmux-dotbar-fg "#7a8478"
-                set -g @tmux-dotbar-fg-current "#d3c6aa"
-                set -g @tmux-dotbar-fg-session "#a7c080"
-                set -g @tmux-dotbar-fg-prefix "#7fbbb3"
+                set -g @tmux-dotbar-fg "#${palette.grey0}"
+                set -g @tmux-dotbar-fg-current "#${palette.fg}"
+                set -g @tmux-dotbar-fg-session "#${palette.green}"
+                set -g @tmux-dotbar-fg-prefix "#${palette.blue}"
                 set -g @tmux-dotbar-position "bottom"
                 set -g @tmux-dotbar-justify "absolute-centre"
                 set -g @tmux-dotbar-left "true"

@@ -14,5 +14,16 @@
         nerd-fonts.symbols-only
         nerd-fonts.iosevka-term
       ];
+      fonts.fontconfig.defaultFonts = {
+        monospace = [
+          "IBM Plex Mono"
+          "Symbols Nerd Font Mono"
+        ];
+        sansSerif = [
+          "IBM Plex Sans"
+          "Symbols Nerd Font"
+        ];
+        serif = [ "IBM Plex Serif" ];
+      };
     };
 }

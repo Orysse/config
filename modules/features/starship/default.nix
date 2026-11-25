@@ -3,6 +3,9 @@
   moduleWithSystem,
   ...
 }:
+let
+  palette = import ../../system/systemTheme/_palette.nix;
+in
 {
   flake.nixosModules.starship = moduleWithSystem (
     { self', ... }:
@@ -12,7 +15,7 @@
     }
   );
   perSystem =
-    { pkgs, ... }:
+    { pkgs, lib, ... }:
     {
       packages.starship = inputs.wrappers.wrappers.starship.wrap {
         inherit pkgs;
@@ -34,23 +37,8 @@
             symbol = "󱄅 ";
           };
 
-          palettes.everforest = {
-            base00 = "#2d353b";
-            base01 = "#343f44";
-            base02 = "#3d484d";
-            base03 = "#475258";
-            base04 = "#7a8478";
-            base05 = "#859289";
-            base06 = "#9da9a0";
-            base07 = "#d3c6aa";
-            red = "#e67e80";
-            orange = "#e69875";
-            yellow = "#dbbc7f";
-            green = "#a7c080";
-            aqua = "#83c092";
-            blue = "#7fbbb3";
-            purple = "#d699b6";
-            accent = "#a7c080";
+          palettes.everforest = lib.mapAttrs (_: c: "#${c}") (removeAttrs palette [ "ansi" ]) // {
+            accent = "#${palette.green}";
           };
         };
       };

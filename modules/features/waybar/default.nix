@@ -3,6 +3,9 @@
   moduleWithSystem,
   ...
 }:
+let
+  palette = import ../../system/systemTheme/_palette.nix;
+in
 {
   flake.nixosModules.waybar = moduleWithSystem (
     { self', ... }: { pkgs, ... }: {
@@ -24,7 +27,7 @@
       };
     }
   );
-  perSystem = { pkgs, ... }: {
+  perSystem = { pkgs, lib, ... }: {
     packages.waybar = inputs.wrappers.wrappers.waybar.wrap {
       inherit pkgs;
       settings = {
@@ -108,7 +111,12 @@
           tooltip = false;
         };
       };
-      "style.css".path = pkgs.writeText "waybar-style.css" (builtins.readFile ./style.css);
+      # Colors come from the palette as @define-color, ahead of the stylesheet.
+      "style.css".path = pkgs.writeText "waybar-style.css" (
+        lib.concatMapAttrsStringSep "\n" (n: c: "@define-color ${n} #${c};") (removeAttrs palette [ "ansi" ])
+        + "\n"
+        + builtins.readFile ./style.css
+      );
     };
   };
 }

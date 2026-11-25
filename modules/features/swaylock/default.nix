@@ -22,7 +22,7 @@
         indicator-idle-visible = true;
         indicator-radius = 100;
         indicator-thickness = 7;
-        font = "IosevkaTerm Nerd Font Mono";
+        font = "IBM Plex Sans";
         font-size = 28;
 
         inside-color = "2d353b";

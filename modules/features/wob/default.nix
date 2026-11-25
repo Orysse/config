@@ -3,6 +3,9 @@
   moduleWithSystem,
   ...
 }:
+let
+  palette = import ../../system/systemTheme/_palette.nix;
+in
 {
   flake.nixosModules.wob = moduleWithSystem (
     { self', ... }: { ... }: {
@@ -41,12 +44,12 @@
         bar_padding = 4
         anchor = bottom
         margin = 88
-        border_color = 3d484dff
-        background_color = 2d353bff
-        bar_color = a7c080ff
+        border_color = ${palette.bg2}ff
+        background_color = ${palette.bg0}ff
+        bar_color = ${palette.green}ff
 
         [style.brightness]
-        bar_color = dbbc7fff
+        bar_color = ${palette.yellow}ff
       '';
     in
     {
