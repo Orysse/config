@@ -42,7 +42,6 @@ in
         ];
         modules-right = [
           "mpris"
-          "network#speed"
           "network"
           "custom/wireguard"
           "cpu"
@@ -72,27 +71,25 @@ in
           tooltip = false;
         };
 
-        "network#speed" = {
-          interval = 2;
-          format = " {bandwidthDownBytes}  {bandwidthUpBytes}";
-          format-disconnected = "";
-          tooltip = false;
-        };
-
         "custom/wireguard" = {
           exec = "ip -o link show type wireguard 2>/dev/null | awk -F': ' '{print $2}' | paste -sd' '";
           interval = 5;
-          format = "  {}";
+          format = "";
           exec-if = "ip -o link show type wireguard 2>/dev/null | grep -q wg";
           tooltip = false;
         };
 
+        # cpu and memory only show up at 80 % and above.
         cpu = {
-          format = "  {usage}%";
+          format = "";
+          states.warning = 80;
+          format-warning = "  {usage}%";
           tooltip = false;
         };
         memory = {
-          format = "  {used:0.1f}G";
+          format = "";
+          states.warning = 80;
+          format-warning = "  {percentage}%";
           tooltip = false;
         };
 

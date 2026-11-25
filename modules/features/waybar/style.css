@@ -16,12 +16,9 @@ window#waybar {
   padding: 0 6px;
 }
 
-#window,
 #mpris,
 #network,
-#network.speed,
 #custom-wireguard,
-#disk,
 #cpu,
 #memory,
 #battery,
@@ -29,11 +26,9 @@ window#waybar {
   padding: 0 10px;
 }
 
-#window,
 #mpris,
 #network,
 #custom-wireguard,
-#disk,
 #cpu,
 #memory,
 #battery,
@@ -103,11 +98,10 @@ window#waybar {
 #custom-wireguard {
   color: @green;
 }
-#cpu {
-  color: @aqua;
-}
+/* Only shown at 80 % and above: yellow means look at it. */
+#cpu,
 #memory {
-  color: @blue;
+  color: @yellow;
 }
 #battery {
   color: @yellow;
