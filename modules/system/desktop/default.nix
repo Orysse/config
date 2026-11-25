@@ -8,6 +8,7 @@
         network
         audio
         systemTheme
+        fonts
         river
         greetd
         kitty

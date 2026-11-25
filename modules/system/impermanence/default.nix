@@ -74,6 +74,7 @@
               ".local/share/keyrings"
               ".local/share/zsh"
               ".local/share/zoxide"
+              ".local/share/atuin"
               ".local/share/nvim"
               ".local/share/opencode"
               ".local/share/Steam"
