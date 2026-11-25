@@ -246,6 +246,11 @@
           fi
 
           source ${pkgs.zsh-defer}/share/zsh-defer/zsh-defer.plugin.zsh
+          # zsh-vi-mode rebinds keys on init and would take Ctrl-R back from atuin.
+          # Up arrow keeps plain zsh history and ? stays ?: atuin is Ctrl-R only.
+          function zvm_after_init() {
+            eval "$(atuin init zsh --disable-up-arrow --disable-ai)"
+          }
           source ${pkgs.zsh-vi-mode}/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh
           source ${pkgs.nix-zsh-completions}/share/zsh/plugins/nix/nix.plugin.zsh
 

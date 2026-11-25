@@ -28,6 +28,7 @@
         niri
         menus
         ghostty
+        atuin
       ];
     in
     {
