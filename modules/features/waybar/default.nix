@@ -38,6 +38,7 @@
           "niri/workspaces"
         ];
         modules-right = [
+          "mpris"
           "network#speed"
           "network"
           "custom/wireguard"
@@ -48,6 +49,13 @@
         ];
 
         "niri/workspaces".format = "{index} {name}";
+
+        # waybar has no way to turn off mpris clicks: left click is play-pause.
+        mpris = {
+          format = "{artist} — {title}";
+          max-length = 40;
+          tooltip = false;
+        };
 
         "river/tags" = {
           num-tags = 9;

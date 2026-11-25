@@ -17,6 +17,7 @@ window#waybar {
 }
 
 #window,
+#mpris,
 #network,
 #network.speed,
 #custom-wireguard,
@@ -29,6 +30,7 @@ window#waybar {
 }
 
 #window,
+#mpris,
 #network,
 #custom-wireguard,
 #disk,
@@ -89,6 +91,9 @@ window#waybar {
   font-size: 0;
 }
 
+#mpris {
+  color: #d699b6;
+}
 #network {
   color: #7fbbb3;
 }

@@ -33,12 +33,14 @@ in
               "@grey@"
               "@menu-name-workspace@"
               "@menu-clipboard@"
+              "@menu-albums@"
             ]
             [
               "#${palette.green}"
               "#${palette.grey}"
               (pkgs.lib.getExe self'.packages.menu-name-workspace)
               (pkgs.lib.getExe self'.packages.menu-clipboard)
+              (pkgs.lib.getExe self'.packages.menu-albums)
             ]
             (builtins.readFile ./config.kdl);
       };

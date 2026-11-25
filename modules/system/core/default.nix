@@ -32,6 +32,7 @@
         fd
         git
         lsof
+        playerctl
         ripgrep
         sbctl
         unzip

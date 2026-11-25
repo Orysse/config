@@ -73,6 +73,7 @@ binds {
     // Menus
     Mod+Shift+P { spawn "@menu-name-workspace@"; }
     Mod+V { spawn "@menu-clipboard@"; }
+    Mod+M { spawn "@menu-albums@"; }
 
     // Navigation
     Mod+H { focus-column-left; }
@@ -118,7 +119,13 @@ binds {
     Mod+Ctrl+Shift+H { move-column-to-monitor-left; }
     Mod+Ctrl+Shift+L { move-column-to-monitor-right; }
 
-    // Volume and brightness, also on the lock screen. Music keys come in G3.
+    // Music, volume and brightness, also on the lock screen.
+    Mod+BracketLeft allow-when-locked=true { spawn "playerctl" "previous"; }
+    Mod+BracketRight allow-when-locked=true { spawn "playerctl" "next"; }
+    Mod+Backslash allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }
+    XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }
     XF86AudioRaiseVolume allow-when-locked=true { spawn "osd-volume" "up"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "osd-volume" "down"; }
     XF86AudioMute allow-when-locked=true { spawn "osd-volume" "mute"; }
