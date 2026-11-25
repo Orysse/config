@@ -59,7 +59,7 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     // System
-    Mod+Return { spawn "kitty"; }
+    Mod+Return { spawn "ghostty"; }
     Mod+D { spawn "fuzzel"; }
     Mod+Q repeat=false { close-window; }
     Mod+Shift+E { quit; }
