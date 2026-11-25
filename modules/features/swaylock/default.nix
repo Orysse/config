@@ -3,6 +3,9 @@
   moduleWithSystem,
   ...
 }:
+let
+  palette = import ../../system/systemTheme/_palette.nix;
+in
 {
   flake.nixosModules.swaylock = moduleWithSystem (
     { self', ... }: { ... }: {
@@ -18,37 +21,37 @@
       });
       flags."--fingerprint" = true;
       settings = {
-        color = "2d353b";
+        color = "${palette.bg0}";
         indicator-idle-visible = true;
         indicator-radius = 100;
         indicator-thickness = 7;
         font = "IBM Plex Sans";
         font-size = 28;
 
-        inside-color = "2d353b";
-        inside-ver-color = "2d353b";
-        inside-wrong-color = "2d353b";
-        inside-caps-lock-color = "2d353b";
+        inside-color = "${palette.bg0}";
+        inside-ver-color = "${palette.bg0}";
+        inside-wrong-color = "${palette.bg0}";
+        inside-caps-lock-color = "${palette.bg0}";
 
-        text-color = "859289";
-        text-ver-color = "a7c080";
-        text-wrong-color = "e67e80";
-        text-caps-lock-color = "dbbc7f";
+        text-color = "${palette.grey}";
+        text-ver-color = "${palette.green}";
+        text-wrong-color = "${palette.red}";
+        text-caps-lock-color = "${palette.yellow}";
 
-        ring-color = "3d484d";
-        ring-ver-color = "a7c080";
-        ring-wrong-color = "e67e80";
-        ring-caps-lock-color = "dbbc7f";
+        ring-color = "${palette.bg2}";
+        ring-ver-color = "${palette.green}";
+        ring-wrong-color = "${palette.red}";
+        ring-caps-lock-color = "${palette.yellow}";
 
-        key-hl-color = "a7c080";
-        bs-hl-color = "e67e80";
+        key-hl-color = "${palette.green}";
+        bs-hl-color = "${palette.red}";
 
-        separator-color = "3d484d";
+        separator-color = "${palette.bg2}";
         indicator-caps-lock = true;
 
-        layout-bg-color = "2d353bcc";
-        layout-border-color = "3d484d";
-        layout-text-color = "859289";
+        layout-bg-color = "${palette.bg0}cc";
+        layout-border-color = "${palette.bg2}";
+        layout-text-color = "${palette.grey}";
       };
     };
   };

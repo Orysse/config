@@ -709,6 +709,7 @@ Import unique, à la main : `HISTFILE=~/.local/share/zsh/history atuin import zs
     * Essayer `swaylock-effects` avec `fingerprint.patch`, dans une branche locale.
     * Ne l'adopter que si le patch s'applique et que trois tests passent sous `nixos-rebuild test` : mot de passe juste, mot de passe faux, empreinte.
     * Sinon, ne rien changer.
+    * **Résultat (2026-11-25)** : le patch échoue sur swaylock-effects 1.7.0.0 (7 morceaux sur 23, dans `main.c`, `render.c`, `meson.build` et deux autres fichiers). swaylock reste tel quel ; seules ses couleurs viennent de la palette. Pas d'horloge en Plex Serif sur le verrou.
 
 ### G11 : retraits, une génération chacun, une semaine d'écart
 
