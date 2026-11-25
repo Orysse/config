@@ -27,6 +27,7 @@
         cliphist
         niri
         menus
+        ghostty
       ];
     in
     {

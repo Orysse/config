@@ -240,6 +240,11 @@
           export COLORTERM=truecolor
           export TERM=xterm-256color
 
+          # The wrapper's ZDOTDIR overrides Ghostty's injected one: load its integration by hand.
+          if [[ -n $GHOSTTY_RESOURCES_DIR ]]; then
+            source "$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration"
+          fi
+
           source ${pkgs.zsh-defer}/share/zsh-defer/zsh-defer.plugin.zsh
           source ${pkgs.zsh-vi-mode}/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh
           source ${pkgs.nix-zsh-completions}/share/zsh/plugins/nix/nix.plugin.zsh
