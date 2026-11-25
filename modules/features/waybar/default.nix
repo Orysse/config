@@ -29,13 +29,13 @@
       inherit pkgs;
       settings = {
         layer = "bottom";
-        output = "eDP-1";
         position = "bottom";
         height = 36;
         spacing = 0;
 
         modules-left = [
           "river/tags"
+          "niri/workspaces"
         ];
         modules-right = [
           "network#speed"
@@ -46,6 +46,8 @@
           "battery"
           "clock"
         ];
+
+        "niri/workspaces".format = "{index} {name}";
 
         "river/tags" = {
           num-tags = 9;

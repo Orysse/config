@@ -48,7 +48,7 @@ Les outils du quotidien (terminal, shell) changent aussi. L'auteur a passé ses 
 * **mako, earlyoom et Ghostty** couvrent les interruptions.
 * **La barre est réduite** à ce que l'auteur regarde.
 * **L'identité visuelle a des règles** : IBM Plex, Everforest sombre, un sens par couleur.
-* **fuzzel devient la porte d'entrée** pour les applis, les projets, le presse-papiers et les albums.
+* **fuzzel devient la porte d'entrée** pour les applis, le presse-papiers et les albums.
 * **music-wall disparaît**, remplacé par les touches média et un menu d'albums, en attendant un chantier musique séparé.
 
 ## Objectifs
@@ -94,7 +94,7 @@ Chaque objectif se vérifie sur la machine. L'étape concernée est entre parent
 ### Parcours 1 : ouvrir une tâche avec une redirection SSH
 
 * **Contexte :** session niri. L'espace 1 contient le terminal, l'espace 2 Firefox.
-* **Action :** Super+P, choix de `homelab-cluster`. Le menu va sur l'espace vide du bas, le nomme `homelab-cluster` et y ouvre un terminal dans le dossier. L'auteur ouvre une deuxième colonne, lance `ssh -N -L …`, puis revient sur la première avec Super+H.
+* **Action :** Super+J jusqu'à l'espace vide du bas, Super+Maj+P pour le nommer `homelab-cluster`, puis Super+Return. L'auteur ouvre une deuxième colonne, lance `ssh -N -L …`, puis revient sur la première avec Super+H.
 * **Résultat :** la colonne SSH est hors de l'écran, à droite, dans le même espace. La fenêtre de travail garde toute sa largeur, et la barre affiche `3 homelab-cluster`.
 
 ### Parcours 2 : une commande longue finit pendant qu'on lit la doc
@@ -151,7 +151,7 @@ greetd ─ tuigreet --sessions <wayland-sessions> --remember-session
    waybar · mako · cliphist · kanshi · swayidle · wob · swaybg · wlsunset · polkit · wl-clip-persist
 
   système : earlyoom ; portail gnome (niri, par programs.niri), wlr (River)
-  touches niri ─► fuzzel ─► menus : projets, nommer, presse-papiers, albums
+  touches niri ─► fuzzel ─► menus : nommer, presse-papiers, albums
               ─► playerctl ─MPRIS─► Feishin
   menu albums ─HTTPS─► wall.int.abe.lc/wall/albums.json ; ─ws://127.0.0.1:4333─► Feishin
 ```
@@ -192,8 +192,7 @@ Ce tableau ne concerne que niri. Sous River, aucune touche ne change, sauf le re
 | | Super+N / Super+Maj+N | fermer la notification / rappeler la dernière fermée | nouvelles |
 | | Super+O | vue d'ensemble | nouvelle |
 | | Super+Tab / Super+Maj+Tab | fenêtres récentes | nouvelles |
-| Menus | Super+P | projets | nouvelle |
-| | Super+Maj+P | nommer l'espace courant | nouvelle |
+| Menus | Super+Maj+P | nommer l'espace courant | nouvelle |
 | | Super+V | presse-papiers | **change** (était : flottant) |
 | | Super+M | albums | **change** (était : monocle) |
 | Navigation | Super+H / L | colonne à gauche / à droite | **change** (était : largeur de la zone principale) |
@@ -232,23 +231,16 @@ Ce tableau ne concerne que niri. Sous River, aucune touche ne change, sauf le re
 
 ### 3.5 Menus fuzzel
 
-Les menus sont au nombre de quatre (applis, projets, presse-papiers, albums), plus le champ de nommage. Trois menus envisagés sont abandonnés, parce que d'autres outils couvrent déjà leur usage :
+Les menus sont au nombre de trois (applis, presse-papiers, albums), plus le champ de nommage. Quatre menus envisagés sont abandonnés, parce que d'autres outils couvrent déjà leur usage :
 
+* projets : retiré en G2, les espaces niri s'utilisent de façon standard et se nomment avec Super+Maj+P (niri refuse un nom déjà pris) ;
 * fenêtres : la vue d'ensemble et les fenêtres récentes ;
 * hôtes SSH : la complétion de fish ;
 * session : Super+X et Super+Maj+E.
 
-Le menu applis est fuzzel lui-même. Les quatre autres sont des scripts `writeShellApplication`, qui passent shellcheck à la construction, regroupés dans un module `menus`. Ils n'existent que sous niri.
+Le menu applis est fuzzel lui-même. Les trois autres sont des scripts `writeShellApplication`, qui passent shellcheck à la construction, regroupés dans un module `menus`. Ils n'existent que sous niri.
 
-* **Projets :**
-  ```text
-  dir = zoxide query -l | fuzzel --dmenu --prompt 'projet › '   ; vide → sortir
-  aller à l'espace vide du bas de l'écran courant
-  le nommer basename(dir)
-  y lancer : sh -c 'cd "$1" && exec "$TERMINAL"' _ dir
-  ```
-  `cd` fonctionne avec kitty comme avec Ghostty. Si un espace porte déjà ce nom, le comportement de `set-workspace-name` (refus ou déplacement du nom) n'est pas documenté. Il est vérifié en G2. Le script ne contient aucune règle pour ce cas.
-* **Nommer :** `fuzzel --dmenu --lines 0`, puis `set-workspace-name`, ou `unset-workspace-name` si le champ est vide.
+* **Nommer :** `fuzzel --dmenu --prompt-only`, puis `set-workspace-name`, ou `unset-workspace-name` si le champ ne contient que des espaces. Entrée sur un champ vide équivaut à Échap dans fuzzel : pour retirer le nom, taper un espace.
 * **Presse-papiers :** `cliphist list | fuzzel --dmenu | cliphist decode | wl-copy`.
 * **Albums :**
   ```text
@@ -383,7 +375,7 @@ Le retour arrière commun est `nixos-rebuild switch --rollback` puis une reconne
 | --- | --- | --- |
 | G0 | polices, palette, earlyoom, btop, zathura, persistance d'atuin | rien ne change à l'écran ; Plex installé |
 | G1 | démons en services utilisateur ; mako ; cliphist | sous River, rien ne manque après reconnexion ; journaux dans journald |
-| G2 | niri à côté de River ; menus projets, nommer et presse-papiers ; choix de session ; barre pour niri ; fiche du premier jour | une journée sous niri : partage d'écran, écrans externes, verrou et empreinte, veille, Steam, `ssh-add -L` |
+| G2 | niri à côté de River ; menus nommer et presse-papiers ; choix de session ; barre pour niri ; fiche du premier jour | une journée sous niri : partage d'écran, écrans externes, verrou et empreinte, veille, Steam, `ssh-add -L` |
 | G3 | touches média, segment `mpris`, menu albums (si `play-album` marche) | album lancé par Super+M ; touches actives écran verrouillé |
 | G4 | Ghostty installé à côté de kitty | une journée dans Ghostty lancé à la main |
 | G5 | Super+Return lance Ghostty sous niri (seul changement) | une semaine sans rouvrir kitty |
@@ -557,7 +549,7 @@ Le travail non commité de l'auteur n'est jamais embarqué, que ce soit la suppr
 ### G2 : niri à côté de River
 
 14. **`modules/features/niri/default.nix` (créer).**
-    * `packages.niri` avec `inputs.wrappers.wrappers.niri.wrap`. Sa config est `config."config.kdl".path = pkgs.writeText "config.kdl" (replaceStrings [ "@green@" … "@menu-projects@" … ] [ … ] (readFile ./config.kdl))`.
+    * `packages.niri` avec `inputs.wrappers.wrappers.niri.wrap`. Sa config est `config."config.kdl".content = replaceStrings [ "@green@" … "@menu-clipboard@" … ] [ … ] (readFile ./config.kdl)`. `.content` et non `.path` : le wrapper ne valide que le fichier qu'il génère.
     * Module NixOS :
       ```text
       programs.niri = { enable = true; package = self'.packages.niri; };
@@ -571,9 +563,8 @@ Le travail non commité de l'auteur n'est jamais embarqué, que ce soit la suppr
     * `binds` : la table de 3.4. Les touches de volume, de luminosité et de musique ont `allow-when-locked=true`. Les touches de musique n'arrivent qu'en G3.
     * Aucun bloc `output`, `workspace`, ni `spawn-at-startup`.
 16. **`modules/features/menus/default.nix` (créer).**
-    * `packages.menu-projects`, `menu-name-workspace` et `menu-clipboard`, en `writeShellApplication`, selon 3.5.
-    * `runtimeInputs` : `fuzzel zoxide jq niri cliphist wl-clipboard`.
-    * `TERMINAL` vaut `kitty` jusqu'en G5. Il est défini dans `environment.sessionVariables` de ce module, le seul endroit où il apparaît.
+    * `packages.menu-name-workspace` et `menu-clipboard`, en `writeShellApplication`, selon 3.5.
+    * `runtimeInputs` : `fuzzel niri cliphist wl-clipboard`.
 17. **`modules/features/greetd/default.nix` (modifier).**
     * Dans la commande actuelle `--time --remember --cmd river --theme …`, remplacer `--cmd river` par `--sessions ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions --remember-session`. Ajouter `config` aux arguments du module.
 18. **`modules/features/waybar/default.nix` et `style.css` (modifier).**
@@ -600,7 +591,6 @@ Le travail non commité de l'auteur n'est jamais embarqué, que ce soit la suppr
   * partage d'écran dans Firefox, sous niri puis sous River ;
   * Steam démarre ;
   * après 600 s, l'écran s'éteint, sinon remplacer `wlopm --off` par `niri msg action power-off-monitors` ;
-  * Super+P sur un projet deux fois de suite : noter le comportement du nom en double ;
   * waybar sous River : `river/tags` est présent et `niri/workspaces` absent sans erreur bloquante.
 
 ### G3 : musique
@@ -627,7 +617,7 @@ Le travail non commité de l'auteur n'est jamais embarqué, que ce soit la suppr
 
     Le module NixOS l'ajoute à `systemPackages`.
 26. **`modules/system/desktop/default.nix` (modifier, G4).** Ajouter `ghostty`.
-27. **`modules/features/menus/default.nix` et `niri/config.kdl` (modifier, G5).** `TERMINAL = "ghostty"`, et Super+Return lance `ghostty` sous niri. C'est le seul changement de G5. River garde kitty.
+27. **`modules/features/niri/config.kdl` (modifier, G5).** Super+Return lance `ghostty` sous niri. C'est le seul changement de G5. River garde kitty.
 
 **Vérification :**
 

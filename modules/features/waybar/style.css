@@ -46,6 +46,11 @@ window#waybar {
   box-shadow: none;
 }
 
+/* Later rules win: occupied first so focused and urgent override it. */
+#tags button.occupied {
+  color: #a7c080;
+}
+
 #tags button.focused {
   color: #d3c6aa;
 }
@@ -54,8 +59,34 @@ window#waybar {
   color: #e67e80;
 }
 
-#tags button.occupied {
+#workspaces {
+  padding: 0 6px;
+}
+
+#workspaces button {
+  padding: 0 3px;
+  color: #7a8478;
+  background: transparent;
+  box-shadow: none;
+}
+
+#workspaces button.active {
+  color: #d3c6aa;
+}
+
+#workspaces button.focused {
   color: #a7c080;
+}
+
+#workspaces button.urgent {
+  color: #e67e80;
+}
+
+/* The empty workspace niri keeps at the bottom, unless you are on it. GTK CSS has no display: none. */
+#workspaces button.empty:not(.active) {
+  min-width: 0;
+  padding: 0;
+  font-size: 0;
 }
 
 #network {

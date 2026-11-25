@@ -25,6 +25,8 @@
         session
         mako
         cliphist
+        niri
+        menus
       ];
     in
     {
