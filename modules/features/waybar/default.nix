@@ -5,8 +5,23 @@
 }:
 {
   flake.nixosModules.waybar = moduleWithSystem (
-    { self', ... }: { ... }: {
+    { self', ... }: { pkgs, ... }: {
       environment.systemPackages = [ self'.packages.waybar ];
+      systemd.user.services.waybar = {
+        wantedBy = [ "graphical-session.target" ];
+        partOf = [ "graphical-session.target" ];
+        after = [ "graphical-session.target" ];
+        # custom/wireguard runs ip, awk and paste; without them it vanishes silently.
+        path = with pkgs; [
+          iproute2
+          gawk
+          coreutils
+        ];
+        serviceConfig = {
+          ExecStart = "${self'.packages.waybar}/bin/waybar";
+          Restart = "on-failure";
+        };
+      };
     }
   );
   perSystem = { pkgs, ... }: {

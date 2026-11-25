@@ -12,6 +12,15 @@
         self'.packages.osd-volume
         self'.packages.osd-brightness
       ];
+      systemd.user.services.wob = {
+        wantedBy = [ "graphical-session.target" ];
+        partOf = [ "graphical-session.target" ];
+        after = [ "graphical-session.target" ];
+        serviceConfig = {
+          ExecStart = "${self'.packages.wob-daemon}/bin/wob-daemon";
+          Restart = "on-failure";
+        };
+      };
     }
   );
 

@@ -22,6 +22,9 @@
         swaylock
         wob
         waybar
+        session
+        mako
+        cliphist
       ];
     in
     {
