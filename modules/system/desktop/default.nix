@@ -29,6 +29,7 @@
         menus
         ghostty
         atuin
+        fish
       ];
     in
     {

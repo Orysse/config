@@ -15,11 +15,12 @@ in
     }
   );
   perSystem =
-    { pkgs, ... }:
+    { pkgs, lib, self', ... }:
     {
       packages.ghostty = inputs.wrappers.wrappers.ghostty.wrap {
         inherit pkgs;
         settings = {
+          command = lib.getExe self'.packages.fish;
           font-family = "IBM Plex Mono";
           font-size = 16;
           window-decoration = "none";

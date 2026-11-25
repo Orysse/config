@@ -18,6 +18,8 @@
         inherit pkgs;
         settings = {
           palette = "everforest";
+          add_newline = false;
+          line_break.disabled = true;
           scan_timeout = 10;
 
           character = {

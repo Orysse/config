@@ -1,7 +1,7 @@
 { self, inputs, ... }:
 {
   flake.nixosModules.core =
-    { pkgs, ... }:
+    { pkgs, lib, ... }:
     let
       modules = with self.nixosModules; [
         user
@@ -10,6 +10,9 @@
         locale
         zram
       ];
+      lsColors = pkgs.runCommand "everforest-ls-colors" { } ''
+        ${lib.getExe pkgs.vivid} generate ${../systemTheme/vivid-everforest.yml} > $out
+      '';
     in
     {
       imports = modules ++ [ inputs.nix-index-database.nixosModules.nix-index ];
@@ -18,6 +21,20 @@
       programs.nix-index-database.comma.enable = true;
       programs.nix-index.enableZshIntegration = false;
       programs.nix-index.enableBashIntegration = false;
+      environment.sessionVariables = {
+        EDITOR = "nvim";
+        COLORTERM = "truecolor";
+      };
+      # Login-time env for every shell, fish included (it inherits it from the session).
+      # LS_COLORS is too long for pam_env; the KUBECONFIG loop is POSIX sh.
+      environment.extraInit = ''
+        export LS_COLORS='${builtins.readFile lsColors}'
+        for f in "$HOME"/.kube/configs/*; do
+          [ -e "$f" ] && KUBECONFIG="''${KUBECONFIG:+$KUBECONFIG:}$f"
+        done
+        unset f
+        if [ -n "$KUBECONFIG" ]; then export KUBECONFIG; fi
+      '';
       services.earlyoom = {
         enable = true;
         enableNotifications = true;
