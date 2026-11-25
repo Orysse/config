@@ -8,6 +8,7 @@ mod=Super
 
 riverctl map normal $mod Return spawn kitty
 riverctl map normal $mod D spawn fuzzel
+riverctl map normal $mod A spawn music-wall
 riverctl map normal $mod Q close
 riverctl map normal $mod+Shift E exit
 riverctl map normal $mod X spawn swaylock
@@ -99,6 +100,7 @@ riverctl focus-follows-cursor disabled
 riverctl set-cursor-warp on-output-change
 
 swaybg -i WALLPAPER_PATH -m fill &
+music-wall --daemon &   # the cover wall, resident; Super+A opens it
 wlsunset -l 48.85 -L 2.35 -t 4800 &
 POLKIT_AGENT &
 kanshi &

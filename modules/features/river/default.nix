@@ -91,6 +91,7 @@
                 wob-daemon
                 osd-volume
                 osd-brightness
+                music-wall
               ]);
           }
         ]
