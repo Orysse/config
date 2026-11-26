@@ -308,13 +308,6 @@
         libraries = [ pkgs.glibc ];
       };
 
-      sops.secrets."api/openrouter" = {
-        sopsFile = inputs.nix-secrets + "/secrets/api/openrouter.yaml";
-        key = "token";
-        owner = "abel";
-        mode = "0400";
-      };
-
       environment.systemPackages = [
         self'.packages.claude
         self'.packages.claude-auto
