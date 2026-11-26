@@ -21,6 +21,14 @@ cursor {
     xcursor-size 24
 }
 
+// Blur behind translucent windows and layers; xray reuses one blurred wallpaper.
+blur {
+    passes 4
+    offset 5
+    noise 0.04
+    saturation 1.5
+}
+
 layout {
     gaps 4
     center-focused-column "never"
@@ -62,6 +70,16 @@ window-rule {
 window-rule {
     match app-id="^kitty$"
     draw-border-with-background false
+    background-effect {
+        blur true
+    }
+}
+
+layer-rule {
+    match namespace="^launcher$"
+    background-effect {
+        blur true
+    }
 }
 
 binds {

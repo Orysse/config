@@ -23,6 +23,7 @@
         waybar
         session
         mako
+        platine
         cliphist
         niri
         menus
