@@ -98,7 +98,9 @@ binds {
     Mod+D { spawn "fuzzel"; }
     Mod+Q repeat=false { close-window; }
     Mod+Shift+E { quit; }
-    Mod+X { spawn "swaylock"; }
+    Mod+X hotkey-overlay-title="Verrouiller" { spawn "@quickshell@" "ipc" "call" "lock" "lock"; }
+    // Fallback lock until the Quickshell one is validated.
+    Mod+Shift+X { spawn "swaylock"; }
     Mod+S { screenshot; }
     Print { screenshot-screen; }
     Mod+N { spawn "@quickshell@" "ipc" "call" "notifs" "dismiss"; }

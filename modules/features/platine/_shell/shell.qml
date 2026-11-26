@@ -64,6 +64,11 @@ ShellRoot {
 
     Notifs {}
     Osd {}
+    Lock {
+        now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+    }
 
     Variants {
         model: Quickshell.screens

@@ -250,13 +250,6 @@ PanelWindow {
             }
             PlainText {
                 anchors.right: parent.right
-                text: "? homelab   source non branchée"
-                color: sheet.grey
-                font.family: sheet.mono
-                font.pixelSize: 14
-            }
-            PlainText {
-                anchors.right: parent.right
                 text: sheet.netLine
                 color: sheet.grey
                 font.family: sheet.mono

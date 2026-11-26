@@ -23,6 +23,14 @@ in
         self'.packages.osd-brightness
         pkgs.libnotify
       ];
+      # Lock screen: a password-only service and a fingerprint-only one, run in parallel.
+      security.pam.services.platine-lock.fprintAuth = false;
+      security.pam.services."platine-lock-fingerprint".text = ''
+        auth required ${pkgs.fprintd}/lib/security/pam_fprintd.so max-tries=-1 timeout=-1
+        account include login
+        session include login
+      '';
+
       # Battery level for the fil.
       services.upower.enable = true;
       # The single shell: wallpaper and poster now, fil, feuille and notifications later.
@@ -110,7 +118,7 @@ in
             node ${./_test-accent.mjs} ${./_shell/Accent.js}
             node ${./_test-niri.mjs} ${./_shell/NiriState.js} ${./_test-niri-events.jsonl}
             # Tag text must never reach a rich-text component, and the token-bearing art URL is never read.
-            if grep -rnE '^\s*(Text|Label|TextEdit|TextInput|TextArea) \{' ${./_shell} | grep -v PlainText.qml; then
+            if grep -rnE '^\s*(Text|Label|TextEdit|TextInput|TextArea) \{' ${./_shell} | grep -v -e PlainText.qml -e Secret.qml; then
               echo "bare text component outside PlainText.qml" >&2; exit 1
             fi
             if grep -rniE 'arturl|\.metadata|track(Title|Artist|Album)' ${./_shell} ${./_platine.sh}; then
