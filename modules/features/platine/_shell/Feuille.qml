@@ -12,6 +12,7 @@ PanelWindow {
     id: sheet
     required property var now
     required property string accent
+    property bool calm: false
     required property var columns
     required property var workspaces
 
@@ -36,7 +37,7 @@ PanelWindow {
     property real drop: shown ? 0 : -264
     Behavior on drop {
         NumberAnimation {
-            duration: sheet.shown ? 260 : 200
+            duration: sheet.calm ? 0 : (sheet.shown ? 260 : 200)
             easing.type: Easing.OutCubic
         }
     }
@@ -125,7 +126,7 @@ PanelWindow {
         height: 256
         y: sheet.drop
         // niri blurs what is under the glass (layer rule: xray off).
-        color: Qt.rgba(0x19 / 255, 0x17 / 255, 0x24 / 255, 0.70)
+        color: Qt.rgba(0x19 / 255, 0x17 / 255, 0x24 / 255, sheet.calm ? 1 : 0.70)
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width

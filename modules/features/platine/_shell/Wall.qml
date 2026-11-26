@@ -27,6 +27,8 @@ PanelWindow {
     property string coverUrl: now.cover ? "file://" + now.cover : ""
     property real ceiling: 1
     property string accent: "#" + NixInfo.palette.accent
+    property bool calm: false
+    onCalmChanged: publish(accent)
 
     FileView {
         path: NixInfo.runtime + "/now.json"
@@ -122,7 +124,7 @@ PanelWindow {
             id: fade
             from: 0
             to: 1
-            duration: 800
+            duration: root.calm ? 0 : 800
             easing.type: Easing.OutCubic
         }
     }
@@ -155,7 +157,7 @@ PanelWindow {
         if (Quickshell.screens[0] !== screen || !/^#[0-9a-f]{6}$/.test(hex))
             return;
         niriAccent.setText("layout {\n    focus-ring {\n        active-color \"" + hex + "\"\n    }\n}\n");
-        kittyAccent.setText("cursor " + hex + "\nactive_border_color " + hex + "\n");
+        kittyAccent.setText("cursor " + hex + "\nactive_border_color " + hex + "\n" + (calm ? "background_opacity 1.0\n" : ""));
         const h = hex.slice(1);
         fuzzelAccent.setText("[colors]\nmatch=" + h + "ff\nselection-match=" + h + "ff\nborder=" + h + "ff\n");
         kittyReload.running = true;

@@ -12,6 +12,7 @@ PanelWindow {
     required property var modelData
     required property var columns
     required property string accent
+    property bool calm: false
     screen: modelData
 
     WlrLayershell.layer: WlrLayer.Top
@@ -44,7 +45,7 @@ PanelWindow {
                 height: 4
                 width: Math.max(6, (fil.width - 3 * (fil.columns.length - 1)) * modelData.width / fil.total)
                 color: modelData.focused ? fil.accent : Qt.rgba(1, 1, 1, 0.18)
-                Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on color { ColorAnimation { duration: fil.calm ? 0 : 120 } }
             }
         }
     }

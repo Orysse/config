@@ -110,6 +110,7 @@ binds {
     Mod+V { spawn "@menu-clipboard@"; }
     Mod+M { spawn "@menu-albums@"; }
     Mod+B hotkey-overlay-title="Feuille" { spawn "@quickshell@" "ipc" "call" "feuille" "toggle"; }
+    Mod+Shift+B hotkey-overlay-title="Mode calme" { spawn "@quickshell@" "ipc" "call" "calm" "toggle"; }
 
     // Navigation
     Mod+H { focus-column-left; }

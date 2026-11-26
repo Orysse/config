@@ -9,6 +9,32 @@ ShellRoot {
     property string accent: "#" + NixInfo.palette.accent
     property var niri: NiriState.empty()
     property int rev: 0
+    // Calm mode: opaque glass, no animation. Persisted in $runtime/calm ("on" or "off").
+    property bool calm: false
+    FileView {
+        id: calmFile
+        path: NixInfo.runtime + "/calm"
+        atomicWrites: true
+        onLoaded: shell.calm = text().trim() === "on"
+    }
+    FileView {
+        id: calmKdl
+        path: NixInfo.runtime + "/calm.kdl"
+        atomicWrites: true
+        blockLoading: true
+    }
+    function setCalm(on) {
+        shell.calm = on;
+        calmFile.setText(on ? "on\n" : "off\n");
+        calmKdl.setText(on ? "animations {\n    off\n}\n" : "");
+    }
+    IpcHandler {
+        target: "calm"
+        function toggle(): void { shell.setCalm(!shell.calm); }
+        function on(): void { shell.setCalm(true); }
+        function off(): void { shell.setCalm(false); }
+    }
+
 
     // niri's event stream: the full state first, then increments.
     Socket {
@@ -43,12 +69,14 @@ ShellRoot {
         model: Quickshell.screens
         Wall {
             onAccentChanged: shell.accent = accent
+            calm: shell.calm
         }
     }
     Variants {
         model: Quickshell.screens
         Fil {
             accent: shell.accent
+            calm: shell.calm
             columns: shell.rev >= 0 ? NiriState.columns(shell.niri, modelData.name) : []
         }
     }
@@ -67,6 +95,7 @@ ShellRoot {
         screen: Quickshell.screens[0]
         now: shell.now
         accent: shell.accent
+        calm: shell.calm
         columns: shell.rev >= 0 ? NiriState.columns(shell.niri, Quickshell.screens[0].name) : []
         workspaces: shell.rev >= 0 ? Object.values(shell.niri.workspaces).filter(w => w.output === Quickshell.screens[0].name).sort((a, b) => a.idx - b.idx) : []
     }
