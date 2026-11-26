@@ -127,6 +127,40 @@ PanelWindow {
         }
     }
 
+    // Accent files for niri, kitty and fuzzel. Only the first screen writes them.
+    FileView {
+        id: niriAccent
+        path: NixInfo.runtime + "/accent.kdl"
+        atomicWrites: true
+        blockLoading: true
+    }
+    FileView {
+        id: kittyAccent
+        path: NixInfo.runtime + "/kitty.conf"
+        atomicWrites: true
+        blockLoading: true
+    }
+    FileView {
+        id: fuzzelAccent
+        path: NixInfo.runtime + "/fuzzel.ini"
+        atomicWrites: true
+        blockLoading: true
+    }
+    Process {
+        id: kittyReload
+        command: [NixInfo.pkill, "-USR1", "-x", ".kitty-wrapped"]
+    }
+
+    function publish(hex) {
+        if (Quickshell.screens[0] !== screen || !/^#[0-9a-f]{6}$/.test(hex))
+            return;
+        niriAccent.setText("layout {\n    focus-ring {\n        active-color \"" + hex + "\"\n    }\n}\n");
+        kittyAccent.setText("cursor " + hex + "\nactive_border_color " + hex + "\n");
+        const h = hex.slice(1);
+        fuzzelAccent.setText("[colors]\nmatch=" + h + "ff\nselection-match=" + h + "ff\nborder=" + h + "ff\n");
+        kittyReload.running = true;
+    }
+
     // A 64x64 sample of the cover gives the accent and the ceiling.
     Canvas {
         id: sampler
@@ -143,6 +177,7 @@ PanelWindow {
             const r = Accent.analyse(ctx.getImageData(0, 0, 64, 64).data, NixInfo.palette);
             root.ceiling = r.ceiling;
             root.accent = r.accent;
+            root.publish(r.accent);
             console.info("platine-contrast album=" + root.now.album_id + " accent=" + r.accent
                 + " fallback=" + r.fallback + " ceiling=" + r.ceiling.toFixed(3)
                 + " bg0=" + r.contrastBg0.toFixed(2));

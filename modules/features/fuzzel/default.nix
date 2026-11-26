@@ -20,7 +20,11 @@ in
       packages.fuzzel = inputs.wrappers.wrappers.fuzzel.wrap {
         inherit pkgs;
         settings = {
-          main.font = "IBM Plex Sans:size=12,Symbols Nerd Font:size=12";
+          main = {
+            font = "IBM Plex Sans:size=12,Symbols Nerd Font:size=12";
+            # Album accent written by Platine; [main] comes after [colors], so it overrides them.
+            include = "/run/user/1000/platine/fuzzel.ini";
+          };
           colors = {
             background = "${palette.bg0}d6";
             text = "${palette.fg}ff";

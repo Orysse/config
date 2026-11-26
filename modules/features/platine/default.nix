@@ -57,6 +57,7 @@ in
           runtime = "/run/user/1000/platine";
           font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Black.ttf";
           grain = "${grain}";
+          pkill = "${pkgs.procps}/bin/pkill";
         };
       };
 

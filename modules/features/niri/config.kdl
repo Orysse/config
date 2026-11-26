@@ -38,6 +38,8 @@ layout {
         proportion 0.66667
     }
     default-column-width { proportion 0.5; }
+    // Transparent, so the poster in the backdrop shows through and stays still across workspaces.
+    background-color "transparent"
     focus-ring {
         width 2
         active-color "@accent@"
@@ -73,6 +75,12 @@ window-rule {
     background-effect {
         blur true
     }
+}
+
+// The Platine poster lives in the backdrop: it does not move with workspaces.
+layer-rule {
+    match namespace="^platine-wall$"
+    place-within-backdrop true
 }
 
 layer-rule {
