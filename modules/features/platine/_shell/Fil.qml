@@ -1,0 +1,88 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Services.Mpris
+import Quickshell.Services.UPower
+import QtQuick
+import NixInfo
+
+// The fil: 8 px at the top edge. Columns of the active workspace (focused one in the accent),
+// track progress, and one "attention" corner. No text.
+PanelWindow {
+    id: fil
+    required property var modelData
+    required property var columns
+    required property string accent
+    screen: modelData
+
+    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.namespace: "platine-fil"
+    anchors {
+        top: true
+        left: true
+        right: true
+    }
+    implicitHeight: 8
+    exclusiveZone: 8
+    color: "transparent"
+
+    readonly property bool primary: Quickshell.screens[0] === screen
+    readonly property real total: columns.reduce((a, c) => a + c.width, 0)
+    readonly property var player: Mpris.players.values.find(p => p.dbusName === "org.mpris.MediaPlayer2.Feishin") ?? null
+    readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
+    readonly property real battery: UPower.displayDevice.ready ? UPower.displayDevice.percentage : 1
+    readonly property bool discharging: UPower.onBattery
+
+    // Columns band (y 0-3): widths proportional to niri's columns, 3 px gaps.
+    Row {
+        x: 0
+        y: 0
+        spacing: 3
+        Repeater {
+            model: fil.columns
+            Rectangle {
+                required property var modelData
+                height: 4
+                width: Math.max(6, (fil.width - 3 * (fil.columns.length - 1)) * modelData.width / fil.total)
+                color: modelData.focused ? fil.accent : Qt.rgba(1, 1, 1, 0.18)
+                Behavior on color { ColorAnimation { duration: 120 } }
+            }
+        }
+    }
+    // Empty workspace: a faint full-width line, proof the fil exists.
+    Rectangle {
+        visible: fil.columns.length === 0
+        width: parent.width
+        height: 2
+        color: Qt.rgba(1, 1, 1, 0.18)
+    }
+
+    // Track line (y 6-7), primary screen only, nothing at all when nothing plays.
+    Item {
+        visible: fil.primary && fil.player !== null && fil.player.length > 0
+        y: 6
+        width: parent.width - 16
+        height: 2
+        Rectangle { anchors.fill: parent; color: Qt.rgba(1, 1, 1, 0.16) }
+        Rectangle {
+            height: 2
+            width: fil.player ? parent.width * Math.min(1, fil.player.position / fil.player.length) : 0
+            color: fil.playing ? fil.accent : Qt.rgba(1, 1, 1, 0.45)
+        }
+    }
+    Timer {
+        running: fil.playing
+        interval: 1000
+        repeat: true
+        onTriggered: fil.player.positionChanged()
+    }
+
+    // Attention corner: battery for now; homelab alerts once the alert API is known.
+    Rectangle {
+        anchors.right: parent.right
+        width: 16
+        height: fil.discharging && fil.battery <= 0.10 ? 8 : 2
+        y: fil.discharging && fil.battery <= 0.10 ? 0 : 6
+        visible: fil.discharging && fil.battery <= 0.20
+        color: fil.battery <= 0.10 ? "#" + NixInfo.palette.red : "#" + NixInfo.palette.yellow
+    }
+}

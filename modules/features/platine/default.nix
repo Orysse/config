@@ -20,6 +20,8 @@ in
         self'.packages.quickshell
         self'.packages.platine
       ];
+      # Battery level for the fil.
+      services.upower.enable = true;
       # The single shell: wallpaper and poster now, fil, feuille and notifications later.
       systemd.user.services.quickshell = session // {
         serviceConfig = {
@@ -83,6 +85,7 @@ in
           }
           ''
             node ${./_test-accent.mjs} ${./_shell/Accent.js}
+            node ${./_test-niri.mjs} ${./_shell/NiriState.js} ${./_test-niri-events.jsonl}
             # Tag text must never reach a rich-text component, and the token-bearing art URL is never read.
             if grep -rnE '^\s*(Text|Label|TextEdit|TextInput|TextArea) \{' ${./_shell} | grep -v PlainText.qml; then
               echo "bare text component outside PlainText.qml" >&2; exit 1
