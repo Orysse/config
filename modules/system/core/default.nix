@@ -51,7 +51,6 @@
         ];
       };
       environment.systemPackages = with pkgs; [
-        btop
         eza
         fd
         git
@@ -62,7 +61,6 @@
         unzip
         usbutils
         wget
-        zathura
         zoxide
       ];
       system.stateVersion = "26.05";

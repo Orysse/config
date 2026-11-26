@@ -63,6 +63,12 @@ in
         GTK_THEME = gtkThemeName;
         XCURSOR_THEME = cursorName;
         XCURSOR_SIZE = toString cursorSize;
+        # fzf (tmux extrakto, url picker): rose-pine/fzf from the palette, terminal background.
+        FZF_DEFAULT_OPTS =
+          with palette;
+          "--color=fg:#${grey},bg:-1,hl:#${accent},fg+:#${fg},bg+:#${bg2},hl+:#${accent}"
+          + ",border:#${bg3},header:#${aqua},gutter:-1,spinner:#${yellow},info:#${aqua}"
+          + ",pointer:#${purple},marker:#${red},prompt:#${grey}";
       };
 
       # The palette for GTK3 and GTK4 apps, as a symlink to the store (read only, rebuilt).
