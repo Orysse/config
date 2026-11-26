@@ -611,6 +611,8 @@ Le travail non commité de l'auteur n'est jamais embarqué, que ce soit la suppr
 
 ### G4 et G5 : Ghostty
 
+**Révision (2026-11-25)** : Ghostty est abandonné après G7 (touches mortes du qwerty intl, pas de transparence ni de marge, kitty préféré). kitty reste le terminal, lance fish, passe à IBM Plex Mono et notifie la fin des commandes longues (`notify_on_cmd_finish`). Le module `ghostty` est supprimé.
+
 25. **`modules/features/ghostty/default.nix` (créer, G4).** `packages.ghostty` avec le wrapper ghostty, réglé selon 3.9 et 3.7. Couleurs :
     * `palette = 0=#…` à `15=#…` depuis `ansi` ;
     * `background`, `foreground`, `cursor-color` et `selection-background` depuis la palette.
@@ -721,10 +723,9 @@ Import unique, à la main : `HISTFILE=~/.local/share/zsh/history atuin import zs
     * Corriger le commentaire de `modules/flavors/gaming/default.nix:25`.
     * Après le switch, effacer `~/.cache/music-wall`.
     * Vérification : `rg -i 'river|riverctl|music-wall' modules/` ne renvoie rien.
-43. **G11b, kitty.**
-    * Supprimer `modules/features/kitty/` et retirer `kitty` de `desktop/default.nix:13`.
-    * Retirer `nerd-fonts.iosevka-term` de `fonts.nix`.
-    * Vérification : `rg -i 'kitty|Iosevka' modules/` ne renvoie rien.
+43. **G11b, Iosevka** (révisé : kitty reste, voir G4 et G5).
+    * Retirer `nerd-fonts.iosevka-term` de `fonts.nix`, après G11a (music-wall l'utilise encore).
+    * Vérification : `rg -i Iosevka modules/` ne renvoie rien.
 44. **G11c, tmux.**
     * Dans `tmux/smart-nav.sh` et `nvim/…/navigation.lua` (lignes 15-23), retirer les branches `swaymsg`, vestiges d'une ancienne config sway.
     * Dans `tmux/default.nix:25`, `shell = "${pkgs.zsh}/bin/zsh"` devient le fish enveloppé.

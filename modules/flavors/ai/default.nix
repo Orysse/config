@@ -151,6 +151,7 @@
           inputs.egm
           inputs.humanizer
           "${inputs.claude-plugins-official}/plugins/claude-md-management"
+          "${inputs.claude-plugins-official}/plugins/frontend-design"
           "${inputs.claude-plugins-official}/external_plugins/context7"
           localLsp
         ];

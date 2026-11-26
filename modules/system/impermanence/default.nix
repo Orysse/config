@@ -73,6 +73,7 @@
               ".config"
               ".local/share/keyrings"
               ".local/share/zsh"
+              ".local/share/fish"
               ".local/share/zoxide"
               ".local/share/atuin"
               ".local/share/nvim"

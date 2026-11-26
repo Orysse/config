@@ -9,7 +9,6 @@
         audio
         systemTheme
         fonts
-        river
         greetd
         kitty
         firefox
@@ -27,7 +26,6 @@
         cliphist
         niri
         menus
-        ghostty
         atuin
         fish
       ];

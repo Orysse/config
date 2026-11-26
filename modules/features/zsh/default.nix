@@ -87,11 +87,6 @@
           SAVEHIST=10000
           setopt SHARE_HISTORY HIST_IGNORE_DUPS
 
-          # The wrapper's ZDOTDIR overrides Ghostty's injected one: load its integration by hand.
-          if [[ -n $GHOSTTY_RESOURCES_DIR ]]; then
-            source "$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration"
-          fi
-
           source ${pkgs.zsh-defer}/share/zsh-defer/zsh-defer.plugin.zsh
           # zsh-vi-mode rebinds keys on init and would take Ctrl-R back from atuin.
           # Up arrow keeps plain zsh history and ? stays ?: atuin is Ctrl-R only.

@@ -55,11 +55,17 @@ window-rule {
     open-floating true
 }
 
+// Transparent terminal: without this, niri fills the focus ring behind it.
+window-rule {
+    match app-id="^kitty$"
+    draw-border-with-background false
+}
+
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     // System
-    Mod+Return { spawn "ghostty"; }
+    Mod+Return { spawn "kitty"; }
     Mod+D { spawn "fuzzel"; }
     Mod+Q repeat=false { close-window; }
     Mod+Shift+E { quit; }

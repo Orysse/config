@@ -3,7 +3,11 @@
   flake.nixosModules.cliphist =
     { pkgs, ... }:
     {
-      environment.systemPackages = [ pkgs.cliphist ];
+      # wl-copy and wl-paste in PATH: Claude Code pastes images through wl-paste.
+      environment.systemPackages = [
+        pkgs.cliphist
+        pkgs.wl-clipboard
+      ];
       systemd.user.services.cliphist = {
         wantedBy = [ "graphical-session.target" ];
         partOf = [ "graphical-session.target" ];
