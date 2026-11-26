@@ -7,6 +7,7 @@ import "NiriState.js" as NiriState
 ShellRoot {
     id: shell
     property string accent: "#" + NixInfo.palette.accent
+    property string veil: "#" + NixInfo.palette.bg0
     property var niri: NiriState.empty()
     property int rev: 0
     // Calm mode: opaque glass, no animation. Persisted in $runtime/calm ("on" or "off").
@@ -75,6 +76,7 @@ ShellRoot {
         calm: shell.calm
     }
     Lock {
+        veil: shell.veil
         now: shell.now
         accent: shell.accent
         calm: shell.calm
@@ -84,6 +86,7 @@ ShellRoot {
         model: Quickshell.screens
         Wall {
             onAccentChanged: shell.accent = accent
+            onVeilChanged: shell.veil = veil
             calm: shell.calm
         }
     }

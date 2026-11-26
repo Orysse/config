@@ -82,13 +82,11 @@ function rgbFromLinear(lin) {
 function analyse(pixels, palette) {
     const bins = [];
     for (let i = 0; i < 24; i++) bins.push({ n: 0, c: 0, x: 0, y: 0 });
-    const lum = [];
     let total = 0;
     for (let i = 0; i + 3 < pixels.length; i += 4) {
         if (pixels[i + 3] < 128) continue;
         const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
         total++;
-        lum.push(luminance(rgb));
         const o = rgbToOklch(rgb);
         if (o[1] < 0.035) continue;
         const bin = bins[Math.floor(o[2] / 15) % 24];
@@ -98,10 +96,6 @@ function analyse(pixels, palette) {
         bin.y += Math.sin(o[2] * Math.PI / 180);
     }
     const bg0 = hexToRgb(palette.bg0);
-    // Ceiling: the 99th percentile luminance of the wallpaper is brought down to Y 0.08.
-    lum.sort(function (a, b) { return a - b; });
-    const p99 = lum.length ? lum[Math.min(lum.length - 1, Math.floor(lum.length * 0.99))] : 0;
-    const ceiling = p99 > 0.08 ? Math.pow(0.08 / p99, 1 / 2.4) : 1;
 
     // Pick the hue bin that maximises proportion x mean chroma; at least 1 % of pixels.
     let best = null, score = 0;
@@ -111,18 +105,49 @@ function analyse(pixels, palette) {
         const s = (b.n / total) * (b.c / b.n);
         if (s > score) { score = s; best = b; }
     }
+    const hue = best ? (Math.atan2(best.y, best.x) * 180 / Math.PI + 360) % 360 : null;
+    // Veil: bg0's lightness and chroma turned to the album's hue (bg0 itself when achromatic),
+    // so a yellow album darkens into a deep brown, not into Rosé Pine's blue.
+    const b0 = rgbToOklch(bg0);
+    const veil = hue === null ? bg0 : gamutMap(b0[0], b0[1], hue);
+
+    // Ceiling: the veil (opacity 1 - ceiling) over the wallpaper as Wall.qml draws it
+    // (saturation 0.1) brings its 99th percentile luminance down to Y 0.06, found by bisection
+    // on the actual blend so the target holds (keeps body text at 4.5:1 or better).
+    const p99At = function (k) {
+        const l = [];
+        for (let i = 0; i + 3 < pixels.length; i += 4) {
+            if (pixels[i + 3] < 128) continue;
+            const g = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+            l.push(luminance([0, 1, 2].map(function (j) {
+                return (g + (pixels[i + j] - g) * 0.1) * k + veil[j] * (1 - k);
+            })));
+        }
+        l.sort(function (a, b) { return a - b; });
+        return l.length ? l[Math.min(l.length - 1, Math.floor(l.length * 0.99))] : 0;
+    };
+    let ceiling = 1;
+    if (p99At(1) > 0.06) {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 16; i++) {
+            const mid = (lo + hi) / 2;
+            if (p99At(mid) > 0.06) hi = mid; else lo = mid;
+        }
+        ceiling = lo;
+    }
+
     let accent = hexToRgb(palette.accent), fallback = true;
     if (best) {
-        const h = (Math.atan2(best.y, best.x) * 180 / Math.PI + 360) % 360;
         const C = Math.max(0.06, Math.min(0.13, best.c / best.n));
         let L = 0.78;
-        let rgb = gamutMap(L, C, h);
-        while (contrast(rgb, bg0) < 3 && L < 0.88) { L += 0.02; rgb = gamutMap(L, C, h); }
+        let rgb = gamutMap(L, C, hue);
+        while (contrast(rgb, bg0) < 3 && L < 0.88) { L += 0.02; rgb = gamutMap(L, C, hue); }
         accent = rgb;
         fallback = false;
     }
     return {
         accent: rgbToHex(accent),
+        veil: rgbToHex(veil),
         fallback: fallback,
         ceiling: ceiling,
         contrastBg0: contrast(accent, bg0)

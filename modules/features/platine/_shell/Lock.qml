@@ -11,6 +11,7 @@ Item {
     id: root
     required property var now
     required property string accent
+    property string veil: "#" + NixInfo.palette.bg0
     property string status: ""
     property bool busy: false
     property bool fingerAvailable: true
@@ -103,6 +104,7 @@ Item {
                     meta: [root.now.artist, root.now.year, root.now.track].filter(x => x).join("  ·  ")
                     glyph: "\u{f0237}"
                     glyphColor: root.accent
+                    veil: root.veil
                 }
             }
         }
@@ -174,6 +176,7 @@ Item {
                 // Fingerprint glyph while the reader listens, a password field glyph otherwise.
                 glyph: root.fingerAvailable ? "\u{f0237}" : "\u{f07f5}"
                 glyphColor: root.status !== "" ? "#" + NixInfo.palette.red : root.accent
+                veil: root.veil
                 count: field.length
                 // The glyph lives in each lock surface (its own context): it listens for this.
                 Connections {

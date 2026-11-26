@@ -27,6 +27,8 @@ PanelWindow {
     property string coverUrl: now.cover ? "file://" + now.cover : ""
     property real ceiling: 1
     property string accent: "#" + NixInfo.palette.accent
+    // Darkening veil, bg0 turned to the album hue (see Accent.js).
+    property string veil: "#" + NixInfo.palette.bg0
     property bool calm: false
     onCalmChanged: publish(accent)
 
@@ -72,10 +74,10 @@ PanelWindow {
             blur: 1.0
             saturation: 0.1
         }
-        // Brings the brightest part of the cover down to the ceiling, so glass text stays legible.
+        // Brings the brightest part of the cover down to the ceiling, so text stays legible.
         Rectangle {
             anchors.fill: parent
-            color: "#" + NixInfo.palette.bg0
+            color: root.veil
             opacity: 1 - root.ceiling
         }
         Image {
@@ -107,7 +109,8 @@ PanelWindow {
             text: (root.now.artist || "") + (root.now.year ? ", " + root.now.year : "")
             font.family: hanken.name
             font.pixelSize: 22
-            color: "#" + NixInfo.palette.grey
+            // Body-size text on the wallpaper: fg at 75 % (4.5:1 or better under the ceiling).
+            color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.75)
         }
         Image {
             anchors.right: parent.right
@@ -178,6 +181,7 @@ PanelWindow {
             ctx.drawImage(pending, 0, 0, 64, 64);
             const r = Accent.analyse(ctx.getImageData(0, 0, 64, 64).data, NixInfo.palette);
             root.ceiling = r.ceiling;
+            root.veil = r.veil;
             root.accent = r.accent;
             root.publish(r.accent);
             console.info("platine-contrast album=" + root.now.album_id + " accent=" + r.accent

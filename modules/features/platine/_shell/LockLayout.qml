@@ -16,6 +16,8 @@ Item {
     property color barColor: "#" + NixInfo.palette.fg
     property int beat: 0
     property bool calm: false
+    // Darkening veil over the blurred cover: bg0 turned to the album hue on the lock (Wall).
+    property color veil: "#" + NixInfo.palette.bg0
     readonly property var heights: [18, 30, 22, 38, 26, 34, 20, 28]
     readonly property bool hasCover: sharp.status === Image.Ready
     readonly property real side: hasCover ? height : 0
@@ -50,7 +52,7 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0x19 / 255, 0x17 / 255, 0x24 / 255, 0.62)
+        color: Qt.rgba(root.veil.r, root.veil.g, root.veil.b, 0.62)
     }
     Image {
         anchors.fill: parent
@@ -111,7 +113,7 @@ Item {
             elide: Text.ElideRight
             font.family: hanken.name
             font.pixelSize: 26 * root.u
-            color: "#" + NixInfo.palette.grey
+            color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.75)
         }
 
         // Password: a glyph at rest, one equaliser bar per typed character.
