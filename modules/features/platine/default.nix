@@ -19,6 +19,8 @@ in
       environment.systemPackages = [
         self'.packages.quickshell
         self'.packages.platine
+        self'.packages.osd-volume
+        self'.packages.osd-brightness
         pkgs.libnotify
       ];
       # Battery level for the fil.
@@ -42,7 +44,7 @@ in
     }
   );
   perSystem =
-    { pkgs, ... }:
+    { pkgs, self', ... }:
     let
       # Fixed-seed noise tile, read by Qt as a plain PGM: breaks banding in the blurred cover.
       grain = pkgs.runCommand "platine-grain.pgm" { } ''
@@ -62,6 +64,26 @@ in
           grain = "${grain}";
           pkill = "${pkgs.procps}/bin/pkill";
         };
+      };
+
+      # Called by niri on volume and brightness keys; the shell draws the indicator.
+      packages.osd-volume = pkgs.writeShellApplication {
+        name = "osd-volume";
+        runtimeInputs = [
+          pkgs.wireplumber
+          pkgs.gawk
+          pkgs.gnugrep
+          self'.packages.quickshell
+        ];
+        text = builtins.readFile ./_osd-volume.sh;
+      };
+      packages.osd-brightness = pkgs.writeShellApplication {
+        name = "osd-brightness";
+        runtimeInputs = [
+          pkgs.brightnessctl
+          self'.packages.quickshell
+        ];
+        text = builtins.readFile ./_osd-brightness.sh;
       };
 
       packages.platine = pkgs.writeShellApplication {

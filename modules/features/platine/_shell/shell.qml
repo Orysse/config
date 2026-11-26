@@ -37,6 +37,7 @@ ShellRoot {
     }
 
     Notifs {}
+    Osd {}
 
     Variants {
         model: Quickshell.screens

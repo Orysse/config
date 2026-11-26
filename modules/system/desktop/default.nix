@@ -19,7 +19,6 @@
         fuzzel
         kanshi
         swaylock
-        wob
         waybar
         session
         platine
