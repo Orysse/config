@@ -37,7 +37,6 @@ in
         spacing = 0;
 
         modules-left = [
-          "river/tags"
           "niri/workspaces"
         ];
         modules-right = [
@@ -59,10 +58,6 @@ in
           tooltip = false;
         };
 
-        "river/tags" = {
-          num-tags = 9;
-          hide-vacant = true;
-        };
 
         network = {
           format-wifi = "  {essid}";

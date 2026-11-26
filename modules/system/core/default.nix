@@ -47,7 +47,7 @@
         enableNotifications = true;
         extraArgs = [
           "--avoid"
-          "^(niri|river|waybar|gpg-agent|systemd)$"
+          "^(niri|waybar|gpg-agent|systemd)$"
         ];
       };
       environment.systemPackages = with pkgs; [

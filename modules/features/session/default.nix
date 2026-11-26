@@ -29,22 +29,6 @@
             ];
           };
       };
-
-      # Kept here so River still has a portal once niri brings its own.
-      xdg.portal = {
-        enable = true;
-        wlr = {
-          enable = true;
-          settings.screencast = {
-            chooser_type = "dmenu";
-            chooser_cmd = "${self'.packages.fuzzel}/bin/fuzzel --dmenu --prompt 'Share: '";
-          };
-        };
-        config.river.default = [
-          "wlr"
-          "gtk"
-        ];
-      };
     }
   );
 }

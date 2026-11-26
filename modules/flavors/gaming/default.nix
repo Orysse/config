@@ -22,7 +22,7 @@
 
       programs.gamemode.enable = true;
 
-      # Moonlight's Vulkan renderer crashes river (wp_linux_drm_syncobj error 3); force VAAPI.
+      # Moonlight's Vulkan renderer crashed under River (wp_linux_drm_syncobj error 3); VAAPI kept.
       environment.systemPackages = [
         (pkgs.symlinkJoin {
           name = "moonlight-qt";

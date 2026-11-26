@@ -12,10 +12,6 @@ window#waybar {
   color: @fg;
 }
 
-#tags {
-  padding: 0 6px;
-}
-
 #mpris,
 #network,
 #custom-wireguard,
@@ -34,26 +30,6 @@ window#waybar {
 #battery,
 #clock {
   border-left: 1px solid @bg3;
-}
-
-#tags button {
-  padding: 0 3px;
-  color: @grey0;
-  background: transparent;
-  box-shadow: none;
-}
-
-/* Later rules win: occupied first so focused and urgent override it. */
-#tags button.occupied {
-  color: @green;
-}
-
-#tags button.focused {
-  color: @fg;
-}
-
-#tags button.urgent {
-  color: @red;
 }
 
 #workspaces {
