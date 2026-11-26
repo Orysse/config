@@ -39,7 +39,7 @@
         # Platine runtime state: files written by its follower, read by niri, kitty and fuzzel.
         systemd.user.tmpfiles.rules = [
           "d %t/platine 0700 - - -"
-          "d %t/platine/work 0700 - - -"
+          "d %t/platine/covers 0700 - - -"
           "f %t/platine/accent.kdl 0600 - - -"
           "f %t/platine/kitty.conf 0600 - - -"
           "f %t/platine/fuzzel.ini 0600 - - -"
