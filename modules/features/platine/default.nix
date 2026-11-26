@@ -37,7 +37,7 @@ in
       systemd.user.services.quickshell = session // {
         serviceConfig = {
           ExecStart = "${self'.packages.quickshell}/bin/quickshell";
-          Restart = "on-failure";
+          Restart = "always";
           RestartSec = 1;
         };
       };

@@ -53,13 +53,17 @@ Item {
         }
         onCompleted: result => {
             root.busy = false;
-            if (result === PamResult.Success)
+            if (result === PamResult.Success) {
                 root.unlock();
-            else
+            } else {
                 root.status = "refused";
                 root.refused();
+            }
         }
-        onError: root.busy = false
+        onError: {
+            root.busy = false;
+            pending = "";
+        }
     }
     PamContext {
         id: finger

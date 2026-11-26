@@ -98,8 +98,9 @@ binds {
     Mod+D { spawn "fuzzel"; }
     Mod+Q repeat=false { close-window; }
     Mod+Shift+E { quit; }
-    Mod+X hotkey-overlay-title="Verrouiller" { spawn "@quickshell@" "ipc" "call" "lock" "lock"; }
-    // Fallback lock until the Quickshell one is validated.
+    // Allowed when locked: relocks with a fresh shell if the old one died while locked.
+    Mod+X hotkey-overlay-title="Verrouiller" allow-when-locked=true { spawn "@quickshell@" "ipc" "call" "lock" "lock"; }
+    // Fallback lock if the shell is down.
     Mod+Shift+X { spawn "swaylock"; }
     Mod+S { screenshot; }
     Print { screenshot-screen; }
