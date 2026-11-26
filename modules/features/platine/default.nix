@@ -14,11 +14,12 @@ in
 {
   flake.nixosModules.platine = moduleWithSystem (
     { self', ... }:
-    { ... }:
+    { pkgs, ... }:
     {
       environment.systemPackages = [
         self'.packages.quickshell
         self'.packages.platine
+        pkgs.libnotify
       ];
       # Battery level for the fil.
       services.upower.enable = true;

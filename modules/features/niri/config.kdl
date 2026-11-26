@@ -101,8 +101,8 @@ binds {
     Mod+X { spawn "swaylock"; }
     Mod+S { screenshot; }
     Print { screenshot-screen; }
-    Mod+N { spawn "makoctl" "dismiss"; }
-    Mod+Shift+N { spawn "makoctl" "restore"; }
+    Mod+N { spawn "@quickshell@" "ipc" "call" "notifs" "dismiss"; }
+    Mod+Shift+N { spawn "@quickshell@" "ipc" "call" "notifs" "restore"; }
     Mod+O repeat=false { toggle-overview; }
 
     // Menus

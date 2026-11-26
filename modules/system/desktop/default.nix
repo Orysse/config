@@ -22,7 +22,6 @@
         wob
         waybar
         session
-        mako
         platine
         cliphist
         niri

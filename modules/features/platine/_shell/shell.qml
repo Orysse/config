@@ -36,6 +36,8 @@ ShellRoot {
         }
     }
 
+    Notifs {}
+
     Variants {
         model: Quickshell.screens
         Wall {
