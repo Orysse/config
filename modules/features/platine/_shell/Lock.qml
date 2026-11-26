@@ -18,10 +18,24 @@ Item {
     // The glyph lives in each lock surface (its own context): it listens for this.
     signal refused()
 
+    // A curtain that looks exactly like the lock screen, outside the session lock, so it can
+    // move over the real desktop: it drops before locking and rises after unlocking.
+    // The session is not locked during the 420 ms drop (accepted: local attacker out of scope).
+    // 0: covering the screen, -1: above it.
+    property real curtain: -1
+    property bool curtainOn: false
     function lockNow() {
-        if (lock.locked)
+        if (lock.locked || root.curtainOn)
             return;
         root.status = "";
+        if (root.calm) {
+            engage();
+            return;
+        }
+        root.curtainOn = true;
+        drop.restart();
+    }
+    function engage() {
         lock.locked = true;
         root.fingerAvailable = true;
         finger.start();
@@ -30,7 +44,68 @@ Item {
         finger.abort();
         password.abort();
         root.busy = false;
-        lock.locked = false;
+        if (root.calm) {
+            lock.locked = false;
+            return;
+        }
+        root.curtain = 0;
+        root.curtainOn = true;
+        rise.restart();
+    }
+    SequentialAnimation {
+        id: drop
+        NumberAnimation { target: root; property: "curtain"; from: -1; to: 0; duration: 420; easing.type: Easing.OutCubic }
+        ScriptAction { script: root.engage() }
+        // Let the lock surface map under the curtain before it goes.
+        PauseAnimation { duration: 200 }
+        PropertyAction { target: root; property: "curtainOn"; value: false }
+    }
+    SequentialAnimation {
+        id: rise
+        // The curtain maps under the lock surface first, then the lock lets go.
+        PauseAnimation { duration: 80 }
+        ScriptAction { script: lock.locked = false }
+        PauseAnimation { duration: 60 }
+        NumberAnimation { target: root; property: "curtain"; from: 0; to: -1; duration: 460; easing.type: Easing.InOutCubic }
+        PropertyAction { target: root; property: "curtainOn"; value: false }
+    }
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "platine-curtain"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+            color: "transparent"
+            mask: Region {}
+            visible: root.curtainOn
+            Item {
+                width: parent.width
+                height: parent.height
+                y: root.curtain * height
+                clip: true
+                Rectangle {
+                    anchors.fill: parent
+                    color: "#" + NixInfo.palette.bg0
+                }
+                LockLayout {
+                    calm: root.calm
+                    cover: root.now.cover ? "file://" + root.now.cover : ""
+                    album: root.now.album || ""
+                    meta: [root.now.artist, root.now.year, root.now.track].filter(x => x).join("  ·  ")
+                    glyph: "\u{f0237}"
+                    glyphColor: root.accent
+                }
+            }
+        }
     }
 
     IpcHandler {

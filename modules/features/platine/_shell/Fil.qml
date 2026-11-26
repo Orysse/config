@@ -65,11 +65,15 @@ PanelWindow {
         color: Qt.rgba(1, 1, 1, 0.18)
     }
 
-    // Track line (y 6-7), primary screen only, nothing at all when nothing plays.
+    // Track line (y 6-7), primary screen only, nothing at all when nothing plays. During the
+    // workspace lap the fil pushes it off the screen and brings it back (trackX from Trace).
+    property real trackX: 0
     Item {
         visible: fil.primary && fil.player !== null && fil.player.length > 0
         y: 6
-        width: parent.width - 16
+        x: fil.trackX
+        // Stops short of the right end, where the battery corner lights up.
+        width: parent.width - 24
         height: 2
         Rectangle { anchors.fill: parent; color: Qt.rgba(1, 1, 1, 0.16) }
         Rectangle {

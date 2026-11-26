@@ -115,23 +115,54 @@ PanelWindow {
         }
     }
 
-    // Arrival on the top edge: already the destination fil (columns, gaps, colours).
-    Item {
-        id: arrival
-        readonly property real reach: Math.max(0, Math.min(trace.sw, trace.head - trace.perimeter))
-        readonly property real tailTop: Math.max(0, trace.head - trace.sw - trace.perimeter)
-        visible: trace.running && reach > 0
-        x: trace.down ? trace.sw - reach : tailTop
-        width: reach - tailTop
+    // Arrival on the top edge, measured as d from the corner the line comes in by.
+    // The coloured head stops at the far end of the focused column; past it the fil runs on in
+    // grey (no white) and draws the columns not yet reached; then the tail catches up to the
+    // near end of the focused column, and the columns it leaves behind take their grey look.
+    readonly property var focusD: {
+        const f = slots.find(k => k[2]);
+        if (!f)
+            return [0, 0];
+        return down ? [sw - f[0] - f[1], sw - f[0]] : [f[0], f[0] + f[1]];
+    }
+    readonly property real arrivedD: Math.max(0, Math.min(sw, head - perimeter))
+    readonly property real tailD: t >= 1 ? (1 - cover) * focusD[0] : 0
+    readonly property real accentEnd: Math.min(arrivedD, focusD[1])
+    // White at the moving head only; it dies once the head has stopped on its column.
+    readonly property real headWhite: t >= 1 ? 0 : Math.max(0, 1 - Math.max(0, arrivedD - focusD[1]) / whiteLen)
+    // Where the track line (x 0, width W - 24 under the fil) sits during the lap: the leaving
+    // tail pushes it off the screen, the arriving head brings it back from the other edge.
+    readonly property real trackX: {
+        const w = sw - 24, tailS = head - sw;
+        if (!running || t >= 1)
+            return 0;
+        if (tailS < sw) {
+            const tail = down ? sw - tailS : tailS;
+            return down ? Math.min(0, tail - w) : Math.max(0, tail);
+        }
+        if (head > perimeter) {
+            const front = down ? sw - arrivedD : arrivedD;
+            return down ? Math.max(0, front) : Math.min(0, front - w);
+        }
+        return down ? -sw : sw;
+    }
+    function xOf(d0, d1) {
+        return down ? sw - d1 : d0;
+    }
+
+    // Destination columns (grey or accent, gaps empty) clipped to [d0, d1].
+    component DestRange: Item {
+        id: range
+        property real d0: 0
+        property real d1: 0
+        visible: trace.running && d1 > d0
+        x: trace.xOf(d0, d1)
+        width: Math.max(0, d1 - d0)
         height: 4
         clip: true
-        // Path position of a screen x on the arrival edge.
-        function sAt(px) {
-            return trace.perimeter + (trace.down ? trace.sw - px : px);
-        }
         Rectangle {
             visible: trace.slots.length === 0
-            x: -arrival.x
+            x: -range.x
             width: trace.sw
             height: 2
             color: Qt.rgba(1, 1, 1, 0.18)
@@ -139,22 +170,38 @@ PanelWindow {
         Repeater {
             model: trace.slots
             Rectangle {
-                id: slot
                 required property var modelData
-                x: modelData[0] - arrival.x
+                x: modelData[0] - range.x
                 width: modelData[1]
                 height: 4
                 color: modelData[2] ? trace.accent : Qt.rgba(1, 1, 1, 0.18)
-                // White wash, only over what is painted (gaps stay empty).
-                Rectangle {
-                    anchors.fill: parent
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.rgba(1, 1, 1, trace.whiteAt(arrival.sAt(slot.modelData[0]))) }
-                        GradientStop { position: 1; color: Qt.rgba(1, 1, 1, trace.whiteAt(arrival.sAt(slot.modelData[0] + slot.modelData[1]))) }
-                    }
-                }
             }
+        }
+    }
+    // Behind the tail, and past the stopped head.
+    DestRange {
+        d0: 0
+        d1: trace.tailD
+    }
+    DestRange {
+        d0: trace.focusD[1]
+        d1: trace.arrivedD
+    }
+    // The coloured fil itself, from the tail to its head.
+    Rectangle {
+        id: accentRun
+        readonly property real d0: trace.tailD
+        readonly property real d1: trace.accentEnd
+        visible: trace.running && d1 > d0
+        x: trace.xOf(d0, d1)
+        width: Math.max(0, d1 - d0)
+        height: 4
+        readonly property real knee: Math.min(1, trace.whiteLen / Math.max(1, width))
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: trace.down ? Qt.tint(trace.accent, Qt.rgba(1, 1, 1, trace.headWhite)) : trace.accent }
+            GradientStop { position: trace.down ? accentRun.knee : 1 - accentRun.knee; color: trace.accent }
+            GradientStop { position: 1; color: trace.down ? trace.accent : Qt.tint(trace.accent, Qt.rgba(1, 1, 1, trace.headWhite)) }
         }
     }
 }

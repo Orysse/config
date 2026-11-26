@@ -62,8 +62,18 @@ ShellRoot {
         }
     }
 
-    Notifs {}
-    Osd {}
+    Notifs {
+        now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+    }
+    Osd {
+        id: osdItem
+        screen: Quickshell.screens[0]
+        columns: shell.rev >= 0 ? NiriState.columns(shell.niri, Quickshell.screens[0].name) : []
+        accent: shell.accent
+        calm: shell.calm
+    }
     Lock {
         now: shell.now
         accent: shell.accent
@@ -90,8 +100,10 @@ ShellRoot {
                 calm: shell.calm
                 columns: shell.rev >= 0 ? NiriState.columns(shell.niri, perScreen.modelData.name) : []
                 // The feuille carries the fil at its bottom edge while it is open.
-                lowered: feuille.shown && perScreen.modelData === feuille.screen
+                // Hidden while the feuille carries it, or while the gauge stands in for it.
+                lowered: (feuille.shown && perScreen.modelData === feuille.screen) || (osdItem.visible && perScreen.modelData === osdItem.screen)
                 traceCover: trace.cover
+                trackX: trace.trackX
             }
             Trace {
                 columns: filItem.columns
