@@ -34,6 +34,7 @@ in
               "@menu-name-workspace@"
               "@menu-clipboard@"
               "@menu-albums@"
+              "@quickshell@"
             ]
             [
               "#${palette.accent}"
@@ -41,6 +42,7 @@ in
               (pkgs.lib.getExe self'.packages.menu-name-workspace)
               (pkgs.lib.getExe self'.packages.menu-clipboard)
               (pkgs.lib.getExe self'.packages.menu-albums)
+              "${self'.packages.quickshell}/bin/quickshell"
             ]
             (builtins.readFile ./config.kdl);
       };

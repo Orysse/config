@@ -109,6 +109,7 @@ binds {
     Mod+Shift+P { spawn "@menu-name-workspace@"; }
     Mod+V { spawn "@menu-clipboard@"; }
     Mod+M { spawn "@menu-albums@"; }
+    Mod+B hotkey-overlay-title="Feuille" { spawn "@quickshell@" "ipc" "call" "feuille" "toggle"; }
 
     // Navigation
     Mod+H { focus-column-left; }
@@ -166,6 +167,14 @@ binds {
     XF86AudioMute allow-when-locked=true { spawn "osd-volume" "mute"; }
     XF86MonBrightnessUp allow-when-locked=true { spawn "osd-brightness" "up"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "osd-brightness" "down"; }
+}
+
+// The feuille requests its own blur region; blur the windows under it, not the wallpaper.
+layer-rule {
+    match namespace="^platine-feuille$"
+    background-effect {
+        xray false
+    }
 }
 
 // Calm mode (opaque, no animation), written by Platine; must stay last.

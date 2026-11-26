@@ -49,4 +49,22 @@ ShellRoot {
             columns: shell.rev >= 0 ? NiriState.columns(shell.niri, modelData.name) : []
         }
     }
+    property var now: ({})
+    FileView {
+        path: NixInfo.runtime + "/now.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                shell.now = JSON.parse(text());
+            } catch (e) {}
+        }
+    }
+    Feuille {
+        screen: Quickshell.screens[0]
+        now: shell.now
+        accent: shell.accent
+        columns: shell.rev >= 0 ? NiriState.columns(shell.niri, Quickshell.screens[0].name) : []
+        workspaces: shell.rev >= 0 ? Object.values(shell.niri.workspaces).filter(w => w.output === Quickshell.screens[0].name).sort((a, b) => a.idx - b.idx) : []
+    }
 }
