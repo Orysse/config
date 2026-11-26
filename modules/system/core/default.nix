@@ -12,12 +12,12 @@
       ];
       palette = import ../systemTheme/_palette.nix;
       names = builtins.filter (n: n != "ansi") (builtins.attrNames palette);
-      vividTheme = pkgs.writeText "vivid-everforest.yml" (
+      vividTheme = pkgs.writeText "vivid-platine.yml" (
         builtins.replaceStrings (map (n: "@${n}@") names) (map (n: palette.${n}) names) (
-          builtins.readFile ../systemTheme/vivid-everforest.yml
+          builtins.readFile ../systemTheme/vivid-platine.yml
         )
       );
-      lsColors = pkgs.runCommand "everforest-ls-colors" { } ''
+      lsColors = pkgs.runCommand "platine-ls-colors" { } ''
         ${lib.getExe pkgs.vivid} generate ${vividTheme} > $out
       '';
     in

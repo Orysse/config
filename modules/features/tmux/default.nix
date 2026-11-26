@@ -52,13 +52,13 @@ in
             bind -r C-l resize-pane -R 1
 
             set -g pane-border-style "fg=#${palette.bg3}"
-            set -g pane-active-border-style "fg=#${palette.green}"
+            set -g pane-active-border-style "fg=#${palette.grey}"
             set -g message-style "bg=default,fg=#${palette.red}"
             set -g message-command-style "bg=default,fg=#${palette.blue}"
-            set -g mode-style "bg=#${palette.green},fg=#${palette.bg0}"
-            set -g popup-border-style "fg=#${palette.green}"
+            set -g mode-style "bg=#${palette.accent},fg=#${palette.bg0}"
+            set -g popup-border-style "fg=#${palette.accent}"
             set -g popup-border-lines rounded
-            set -g clock-mode-colour "#${palette.green}"
+            set -g clock-mode-colour "#${palette.accent}"
           '';
 
           plugins = with pkgs.tmuxPlugins; [
@@ -88,7 +88,7 @@ in
                 set -g @tmux-dotbar-bg-prefix "default"
                 set -g @tmux-dotbar-fg "#${palette.grey0}"
                 set -g @tmux-dotbar-fg-current "#${palette.fg}"
-                set -g @tmux-dotbar-fg-session "#${palette.green}"
+                set -g @tmux-dotbar-fg-session "#${palette.accent}"
                 set -g @tmux-dotbar-fg-prefix "#${palette.blue}"
                 set -g @tmux-dotbar-position "bottom"
                 set -g @tmux-dotbar-justify "absolute-centre"

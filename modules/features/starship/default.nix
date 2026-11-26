@@ -20,7 +20,7 @@ in
       packages.starship = inputs.wrappers.wrappers.starship.wrap {
         inherit pkgs;
         settings = {
-          palette = "everforest";
+          palette = "platine";
           add_newline = false;
           line_break.disabled = true;
           scan_timeout = 10;
@@ -37,8 +37,8 @@ in
             symbol = "󱄅 ";
           };
 
-          palettes.everforest = lib.mapAttrs (_: c: "#${c}") (removeAttrs palette [ "ansi" ]) // {
-            accent = "#${palette.green}";
+          palettes.platine = lib.mapAttrs (_: c: "#${c}") (removeAttrs palette [ "ansi" ]) // {
+            accent = "#${palette.accent}";
           };
         };
       };

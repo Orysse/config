@@ -1,23 +1,27 @@
-# Everforest dark medium, without "#". The only source of colors.
+# Rosé Pine Main, without "#". The only source of colors.
+# Sources: base16-schemes 2026-01-15 rose-pine.yaml, kitty-themes rose-pine.conf,
+# vimPlugins.rose-pine palette.lua (leaf only).
 {
-  bg0 = "2d353b";
-  bg1 = "343f44";
-  bg2 = "3d484d";
-  bg3 = "475258";
-  fg = "d3c6aa";
-  grey0 = "7a8478";
-  grey = "859289";
-  grey2 = "9da9a0";
-  red = "e67e80";
-  orange = "e69875";
-  yellow = "dbbc7f";
-  green = "a7c080";
-  aqua = "83c092";
-  blue = "7fbbb3";
-  purple = "d699b6";
-  # The 16 colors of kitty-themes everforest_dark_medium.conf.
+  bg0 = "191724"; # base
+  bg1 = "1f1d2e"; # surface
+  bg2 = "26233a"; # overlay
+  bg3 = "524f67"; # highlight_high, separators only (2.3:1)
+  fg = "e0def4"; # text
+  grey0 = "6e6a86"; # muted, comments
+  grey = "908caa"; # subtle, secondary text
+  grey2 = "908caa";
+  red = "eb6f92"; # love, errors only
+  orange = "ebbcba"; # rose
+  yellow = "f6c177"; # gold
+  green = "95b1ac"; # leaf, instead of pine 31748f (3.4:1)
+  aqua = "9ccfd8"; # foam
+  blue = "9ccfd8";
+  purple = "c4a7e7"; # iris
+  # Fallback for the accent that follows the playing album (Platine).
+  accent = "c4a7e7";
+  # kitty-themes rose-pine.conf, green replaced by leaf.
   ansi = [
-    "343f44" "e67e80" "a7c080" "dbbc7f" "7fbbb3" "d699b6" "83c092" "859289"
-    "868d80" "e67e80" "a7c080" "dbbc7f" "7fbbb3" "d699b6" "83c092" "9da9a0"
+    "26233a" "eb6f92" "95b1ac" "f6c177" "9ccfd8" "c4a7e7" "ebbcba" "e0def4"
+    "6e6a86" "eb6f92" "95b1ac" "f6c177" "9ccfd8" "c4a7e7" "ebbcba" "e0def4"
   ];
 }

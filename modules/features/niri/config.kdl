@@ -32,13 +32,16 @@ layout {
     default-column-width { proportion 0.5; }
     focus-ring {
         width 2
-        active-color "@green@"
+        active-color "@accent@"
         inactive-color "@grey@"
     }
     border {
         off
     }
 }
+
+// Platine writes the album accent here; missing or empty means the fallback above.
+include optional=true "/run/user/1000/platine/accent.kdl"
 
 recent-windows {
     binds {
@@ -138,3 +141,6 @@ binds {
     XF86MonBrightnessUp allow-when-locked=true { spawn "osd-brightness" "up"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "osd-brightness" "down"; }
 }
+
+// Calm mode (opaque, no animation), written by Platine; must stay last.
+include optional=true "/run/user/1000/platine/calm.kdl"

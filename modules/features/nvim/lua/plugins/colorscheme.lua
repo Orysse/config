@@ -1,4 +1,3 @@
-vim.g.everforest_background = "medium"
-vim.g.everforest_transparent_background = 1
+require("rose-pine").setup({ variant = "main", styles = { transparency = true } })
 vim.o.background = "dark"
-vim.cmd.colorscheme("everforest")
+vim.cmd.colorscheme("rose-pine")

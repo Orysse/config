@@ -3,6 +3,9 @@
   moduleWithSystem,
   ...
 }:
+let
+  palette = import ../../system/systemTheme/_palette.nix;
+in
 {
   flake.nixosModules.kitty = moduleWithSystem (
     { self', ... }:
@@ -22,8 +25,12 @@
           name = "IBM Plex Mono";
           size = 16;
         };
-        themeFile = "everforest_dark_medium";
-        extraConfig = builtins.readFile ./kitty.conf + "shell ${lib.getExe self'.packages.fish}\n";
+        themeFile = "rose-pine";
+        # pine (green) is 3.4:1 and the cursor 2.3:1 on base: leaf and the accent instead.
+        extraConfig =
+          builtins.readFile ./kitty.conf
+          + "shell ${lib.getExe self'.packages.fish}\n"
+          + "color2 #${palette.green}\ncolor10 #${palette.green}\ncursor #${palette.accent}\n";
       };
     };
 }

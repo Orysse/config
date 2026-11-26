@@ -29,14 +29,14 @@ in
         "config.kdl".content =
           builtins.replaceStrings
             [
-              "@green@"
+              "@accent@"
               "@grey@"
               "@menu-name-workspace@"
               "@menu-clipboard@"
               "@menu-albums@"
             ]
             [
-              "#${palette.green}"
+              "#${palette.accent}"
               "#${palette.grey}"
               (pkgs.lib.getExe self'.packages.menu-name-workspace)
               (pkgs.lib.getExe self'.packages.menu-clipboard)
