@@ -14,6 +14,12 @@ PanelWindow {
     required property string accent
     property bool calm: false
     screen: modelData
+    // While the feuille is open, the fil rides at its bottom edge instead (exclusive zone kept);
+    // the track line stays: it is about the music, not the workspace.
+    property bool lowered: false
+    // The columns band hides under the workspace lap; the lap ends drawn exactly like it.
+    property real traceCover: 0
+    property real presence: lowered || traceCover > 0 ? 0 : 1
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "platine-fil"
@@ -35,6 +41,7 @@ PanelWindow {
 
     // Columns band (y 0-3): widths proportional to niri's columns, 3 px gaps.
     Row {
+        opacity: fil.presence
         x: 0
         y: 0
         spacing: 3
@@ -52,6 +59,7 @@ PanelWindow {
     // Empty workspace: a faint full-width line, proof the fil exists.
     Rectangle {
         visible: fil.columns.length === 0
+        opacity: fil.presence
         width: parent.width
         height: 2
         color: Qt.rgba(1, 1, 1, 0.18)

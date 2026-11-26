@@ -32,7 +32,13 @@ PanelWindow {
     readonly property int nBars: 48
     property bool shown: false
     property int hoverBar: -1
-    onShownChanged: if (shown) keys.forceActiveFocus()
+    onShownChanged: {
+        if (shown) {
+            keys.forceActiveFocus();
+            if (!calm)
+                glintAnim.restart();
+        }
+    }
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "platine-feuille"
@@ -204,12 +210,6 @@ PanelWindow {
                 fillMode: Image.Tile
                 opacity: 0.06
             }
-        }
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 1
-            color: Qt.rgba(1, 1, 1, 0.08)
         }
 
         Image {
@@ -444,6 +444,51 @@ PanelWindow {
                             color: gauge.tone
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // The fil rides the sheet's bottom edge, whole (no focused column). When the sheet
+    // lands, two white glints run from its middle to its ends.
+    property real glint: 1
+    SequentialAnimation {
+        id: glintAnim
+        PropertyAction { target: sheet; property: "glint"; value: 0 }
+        PauseAnimation { duration: 260 }
+        NumberAnimation { target: sheet; property: "glint"; from: 0; to: 1; duration: 620; easing.type: Easing.OutCubic }
+    }
+    onGlintChanged: string.requestPaint()
+    onAccentChanged: string.requestPaint()
+    Canvas {
+        id: string
+        y: glass.y + sheet.sheetH - 4
+        width: parent.width
+        height: 4
+        onWidthChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            const W = width, base = 2;
+            const trace = () => {
+                ctx.beginPath();
+                for (let x = 0; x <= W; x += 8)
+                    ctx.lineTo(x, base);
+                ctx.stroke();
+            };
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = sheet.accent;
+            trace();
+            if (sheet.glint < 1) {
+                for (const side of [-1, 1]) {
+                    const gx = W / 2 + side * sheet.glint * W / 2, r = 130 * sheet.u;
+                    const g = ctx.createLinearGradient(gx - r, 0, gx + r, 0);
+                    const a = 1 - sheet.glint * sheet.glint;
+                    g.addColorStop(0, "rgba(255,255,255,0)");
+                    g.addColorStop(0.5, "rgba(255,255,255," + a + ")");
+                    g.addColorStop(1, "rgba(255,255,255,0)");
+                    ctx.strokeStyle = g;
+                    trace();
                 }
             }
         }

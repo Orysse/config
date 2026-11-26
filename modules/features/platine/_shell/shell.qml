@@ -79,10 +79,31 @@ ShellRoot {
     }
     Variants {
         model: Quickshell.screens
-        Fil {
-            accent: shell.accent
-            calm: shell.calm
-            columns: shell.rev >= 0 ? NiriState.columns(shell.niri, modelData.name) : []
+        // One fil per screen; during a workspace switch the trace is the fil.
+        Scope {
+            id: perScreen
+            required property var modelData
+            Fil {
+                id: filItem
+                modelData: perScreen.modelData
+                accent: shell.accent
+                calm: shell.calm
+                columns: shell.rev >= 0 ? NiriState.columns(shell.niri, perScreen.modelData.name) : []
+                // The feuille carries the fil at its bottom edge while it is open.
+                lowered: feuille.shown && perScreen.modelData === feuille.screen
+                traceCover: trace.cover
+            }
+            Trace {
+                columns: filItem.columns
+                id: trace
+                modelData: perScreen.modelData
+                accent: shell.accent
+                calm: shell.calm
+                activeIdx: {
+                    const w = shell.rev >= 0 ? Object.values(shell.niri.workspaces).find(w => w.output === perScreen.modelData.name && w.is_active) : null;
+                    return w ? w.idx : -1;
+                }
+            }
         }
     }
     property var now: ({})
@@ -97,6 +118,7 @@ ShellRoot {
         }
     }
     Feuille {
+        id: feuille
         screen: Quickshell.screens[0]
         now: shell.now
         accent: shell.accent
