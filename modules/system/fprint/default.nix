@@ -3,6 +3,8 @@
     services.fprintd.enable = true;
     security.pam.services.sudo.fprintAuth = false;
     security.pam.services.swaylock.fprintAuth = false;
+    # greetd stacks login: the password at login also unlocks the keyring.
+    security.pam.services.login.fprintAuth = false;
 
     # swaylock's patched-in fingerprint support (see
     # modules/features/swaylock/fingerprint.patch) runs its own PAM

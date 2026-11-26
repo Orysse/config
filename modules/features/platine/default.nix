@@ -74,6 +74,56 @@ in
         };
       };
 
+      # Greeter: Quickshell under a bare niri, started by greetd as the greeter user.
+      packages.platine-greeter =
+        let
+          qml = pkgs.runCommand "platine-greeter-qml" { } ''
+            mkdir $out
+            cp ${./_greeter/shell.qml} $out/shell.qml
+            cp ${./_shell/PlainText.qml} $out/PlainText.qml
+            cp ${./_shell/Secret.qml} $out/Secret.qml
+            cp ${./_shell/LockLayout.qml} $out/LockLayout.qml
+          '';
+          shell = inputs.wrappers.wrappers.quickshell.wrap {
+            inherit pkgs;
+            configDir = "${qml}";
+            info = {
+              palette = removeAttrs palette [ "ansi" ];
+              font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Black.ttf";
+              grain = "${grain}";
+              user = "abel";
+              session = "niri-session";
+              state = "/var/lib/platine-greeter";
+            };
+          };
+          # Quickshell exits once greetd has the session; niri follows. A crash also ends niri,
+          # and greetd restarts the greeter.
+          kdl = pkgs.writeText "greeter.kdl" ''
+            input {
+                keyboard {
+                    xkb {
+                        layout "us"
+                        variant "intl"
+                        options "ctrl:nocaps"
+                    }
+                }
+                touchpad {
+                    tap
+                }
+            }
+            hotkey-overlay {
+                skip-at-startup
+            }
+            cursor {
+                hide-when-typing
+            }
+            spawn-at-startup "sh" "-c" "${shell}/bin/quickshell; ${pkgs.niri}/bin/niri msg action quit --skip-confirmation"
+          '';
+        in
+        pkgs.writeShellScriptBin "platine-greeter" ''
+          exec ${pkgs.niri}/bin/niri -c ${kdl}
+        '';
+
       # Called by niri on volume and brightness keys; the shell draws the indicator.
       packages.osd-volume = pkgs.writeShellApplication {
         name = "osd-volume";
@@ -118,7 +168,7 @@ in
             node ${./_test-accent.mjs} ${./_shell/Accent.js}
             node ${./_test-niri.mjs} ${./_shell/NiriState.js} ${./_test-niri-events.jsonl}
             # Tag text must never reach a rich-text component, and the token-bearing art URL is never read.
-            if grep -rnE '^\s*(Text|Label|TextEdit|TextInput|TextArea) \{' ${./_shell} | grep -v -e PlainText.qml -e Secret.qml; then
+            if grep -rnE '^\s*(Text|Label|TextEdit|TextInput|TextArea) \{' ${./_shell} ${./_greeter} | grep -v -e PlainText.qml -e Secret.qml; then
               echo "bare text component outside PlainText.qml" >&2; exit 1
             fi
             if grep -rniE 'arturl|\.metadata|track(Title|Artist|Album)' ${./_shell} ${./_platine.sh}; then

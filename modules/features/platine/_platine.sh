@@ -64,6 +64,16 @@ handle() {
      year: $m.year, track: ($track | clean), status: ($status | clean)}
   ' >"$dir/now.json.tmp"
   mv "$dir/now.json.tmp" "$dir/now.json"
+  # The greeter (another user) shows the last album: album fields only, never the track.
+  greeter=/var/lib/platine-greeter
+  if [ -w "$greeter" ]; then
+    jq '{album, artist, year}' "$dir/now.json" >"$greeter/last.json.tmp" && mv "$greeter/last.json.tmp" "$greeter/last.json"
+    if [ -n "$path" ]; then
+      cp -- "$path" "$greeter/cover.jpg.tmp" && mv "$greeter/cover.jpg.tmp" "$greeter/cover.jpg"
+    else
+      rm -f "$greeter/cover.jpg"
+    fi
+  fi
 }
 
 handle
