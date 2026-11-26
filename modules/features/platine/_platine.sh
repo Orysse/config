@@ -76,6 +76,13 @@ handle() {
   fi
 }
 
+# Default wall at login: the album the greeter showed, until something plays (handle overwrites it).
+greeter=/var/lib/platine-greeter
+if [ ! -e "$dir/now.json" ] && [ -s "$greeter/last.json" ] && [ -s "$greeter/cover.jpg" ]; then
+  jq -c --arg cover "$greeter/cover.jpg" '{album_id: "", cover: $cover, album, artist, year, track: "", status: ""}' \
+    "$greeter/last.json" >"$dir/now.json.tmp" && mv "$dir/now.json.tmp" "$dir/now.json"
+fi
+
 handle
 # Debounce: a burst of track changes (fast "next") yields a single handle.
 playerctl --player=Feishin --follow metadata --format '{{mpris:trackid}} {{status}}' |

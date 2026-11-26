@@ -152,7 +152,7 @@ ShellRoot {
 
         Rectangle {
             anchors.fill: parent
-            color: "black"
+            color: "#" + NixInfo.palette.bg0
             opacity: 0
             NumberAnimation on opacity {
                 id: fade

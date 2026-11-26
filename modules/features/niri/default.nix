@@ -30,6 +30,7 @@ in
           builtins.replaceStrings
             [
               "@accent@"
+              "@bg0@"
               "@grey@"
               "@menu-name-workspace@"
               "@menu-clipboard@"
@@ -38,6 +39,7 @@ in
             ]
             [
               "#${palette.accent}"
+              "#${palette.bg0}"
               "#${palette.grey}"
               (pkgs.lib.getExe self'.packages.menu-name-workspace)
               (pkgs.lib.getExe self'.packages.menu-clipboard)

@@ -21,6 +21,15 @@ cursor {
     xcursor-size 24
 }
 
+hotkey-overlay {
+    skip-at-startup
+}
+
+// Same colour as the greeter's fade and the wall: nothing flashes while the shell starts.
+overview {
+    backdrop-color "@bg0@"
+}
+
 // Blur behind translucent windows and layers; xray reuses one blurred wallpaper.
 blur {
     passes 4

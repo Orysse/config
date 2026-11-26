@@ -135,6 +135,9 @@ in
             hotkey-overlay {
                 skip-at-startup
             }
+            overview {
+                backdrop-color "#${palette.bg0}"
+            }
             cursor {
                 hide-when-typing
             }
