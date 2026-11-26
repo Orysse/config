@@ -2,84 +2,106 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
+import QtQuick.Effects
 import NixInfo
 
-// The feuille: a glass sheet that drops from the top edge on Super+B, laid out like liner notes.
-// Read only, never takes the keyboard, hides itself after 8 s.
+// The feuille: a sheet that drops from the top edge on Super+B. Cover, track over the album
+// year, an equaliser that doubles as the progress bar, workspaces; time, date and machine state.
+// Open, it drives the player: click the bars to seek, Space, arrows, N/P; Escape or Super+B closes.
 PanelWindow {
     id: sheet
     required property var now
     required property string accent
     property bool calm: false
-    required property var columns
     required property var workspaces
 
     readonly property color fg: "#" + NixInfo.palette.fg
     readonly property color grey: "#" + NixInfo.palette.grey
+    readonly property color grey0: "#" + NixInfo.palette.grey0
+    readonly property string sans: "Hanken Grotesk"
     readonly property string mono: "IBM Plex Mono"
+    readonly property string glyphs: "Symbols Nerd Font"
+    // Sizes follow the screen width (drawn for 1920).
+    readonly property real u: width / 1920
+    readonly property real sheetH: 260 * u
+    // Text column: from the cover to the clock column.
+    readonly property real rightW: 340 * u
+    readonly property int nBars: 48
     property bool shown: false
+    property int hoverBar: -1
+    onShownChanged: if (shown) keys.forceActiveFocus()
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "platine-feuille"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // Open: the sheet takes the keyboard (Space, arrows, N/P, Escape); closed: never.
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     anchors {
         top: true
         left: true
         right: true
     }
-    margins.top: 8
-    implicitHeight: 256
+    implicitHeight: sheetH
     color: "transparent"
-    // Position of the glass; the surface exists only while some of it is on screen.
-    property real drop: shown ? 0 : -264
+    // Position of the sheet; the surface exists only while some of it is on screen.
+    property real drop: shown ? 0 : -sheetH - 8
     Behavior on drop {
         NumberAnimation {
             duration: sheet.calm ? 0 : (sheet.shown ? 260 : 200)
             easing.type: Easing.OutCubic
         }
     }
-    visible: drop > -263.5
-    // Blur only under the glass, following it as it slides (ext-background-effect).
-    BackgroundEffect.blurRegion: Region {
-        item: glass
-    }
+    visible: drop > -sheetH - 7.5
 
     IpcHandler {
         target: "feuille"
         function toggle(): void {
             sheet.shown = !sheet.shown;
-            if (sheet.shown)
-                hideTimer.restart();
         }
-    }
-    Timer {
-        id: hideTimer
-        interval: 8000
-        onTriggered: sheet.shown = false
     }
 
     readonly property var player: Mpris.players.values.find(p => p.dbusName === "org.mpris.MediaPlayer2.Feishin") ?? null
+    readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
+    readonly property real progress: player && player.length > 0 ? Math.min(1, player.position / player.length) : 0
     function clock(s) {
         s = Math.max(0, Math.floor(s));
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
+    Timer {
+        running: sheet.visible && sheet.player !== null
+        interval: 1000
+        repeat: true
+        onTriggered: sheet.player.positionChanged()
+    }
+
+    // Spectrum from cava (PipeWire monitor), only while the sheet is open and music plays.
+    property var levels: []
+    Process {
+        running: sheet.visible && sheet.playing && !sheet.calm
+        command: [NixInfo.cava, "-p", NixInfo.cavaConf]
+        stdout: SplitParser {
+            onRead: data => sheet.levels = data.split(";").slice(0, sheet.nBars).map(Number)
+        }
+        onRunningChanged: if (!running) sheet.levels = []
+    }
 
     // Machine state, read only while the sheet is open.
     property string now_time: ""
-    property var cpuHist: []
+    property string now_date: ""
+    property int cpu: 0
     property var cpuPrev: null
-    property var netPrev: null
-    property string netLine: ""
+    property string ram: ""
+    property real ramFrac: 0
     FileView {
         id: stat
         path: "/proc/stat"
     }
     FileView {
-        id: netdev
-        path: "/proc/net/dev"
+        id: meminfo
+        path: "/proc/meminfo"
     }
     Timer {
         running: sheet.visible
@@ -87,46 +109,102 @@ PanelWindow {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            sheet.now_time = Qt.formatTime(new Date(), "hh:mm");
+            const d = new Date();
+            sheet.now_time = Qt.formatTime(d, "hh:mm");
+            sheet.now_date = d.toLocaleDateString(Qt.locale("fr_FR"), "dddd d MMMM");
             stat.reload();
             const f = stat.text().split("\n")[0].trim().split(/\s+/).slice(1).map(Number);
             const idle = f[3] + f[4], busy = f.reduce((a, b) => a + b, 0) - idle;
             if (sheet.cpuPrev) {
                 const db = busy - sheet.cpuPrev[0], di = idle - sheet.cpuPrev[1];
-                sheet.cpuHist = sheet.cpuHist.concat([db / Math.max(1, db + di)]).slice(-8);
+                sheet.cpu = Math.round(100 * db / Math.max(1, db + di));
             }
             sheet.cpuPrev = [busy, idle];
-            netdev.reload();
-            let rx = 0, tx = 0, wg = [];
-            netdev.text().split("\n").slice(2).forEach(l => {
-                const m = l.trim().split(/[:\s]+/);
-                if (m.length < 10 || m[0] === "lo")
-                    return;
-                if (m[0].startsWith("wg"))
-                    wg.push(m[0]);
-                else {
-                    rx += Number(m[1]);
-                    tx += Number(m[9]);
-                }
-            });
-            const mib = v => (v / 1048576).toFixed(1).replace(".", ",");
-            const rate = sheet.netPrev ? "↓ " + mib(rx - sheet.netPrev[0]) + "  ↑ " + mib(tx - sheet.netPrev[1]) + " MiB/s" : "";
-            sheet.netPrev = [rx, tx];
-            sheet.netLine = (wg.length ? wg.join(" ") + "    " : "") + rate;
+            meminfo.reload();
+            const kb = k => Number((meminfo.text().match(new RegExp("^" + k + ":\\s+(\\d+)", "m")) || [0, 0])[1]);
+            const total = kb("MemTotal"), used = total - kb("MemAvailable");
+            sheet.ram = (used / 1048576).toFixed(1).replace(".", ",") + " Go";
+            sheet.ramFrac = used / Math.max(1, total);
         }
     }
-    readonly property string spark: cpuHist.map(v => "▁▂▃▄▅▆▇█"[Math.min(7, Math.floor(v * 8))]).join("")
+    readonly property var sink: Pipewire.defaultAudioSink
+    PwObjectTracker {
+        objects: sheet.sink ? [sheet.sink] : []
+    }
+    readonly property string volLine: sink && sink.audio ? (sink.audio.muted ? "muet" : String(Math.round(sink.audio.volume * 100))) : "–"
     readonly property var bat: UPower.displayDevice
-    readonly property string batLine: bat.ready ? "batterie " + Math.round(bat.percentage * 100) + " %" : ""
     readonly property bool batLow: bat.ready && UPower.onBattery && bat.percentage <= 0.20
 
-    Rectangle {
+    Item {
         id: glass
         width: parent.width
-        height: 256
+        height: sheet.sheetH
         y: sheet.drop
-        // niri blurs what is under the glass (layer rule: xray off).
-        color: Qt.rgba(0x19 / 255, 0x17 / 255, 0x24 / 255, sheet.calm ? 1 : 0.70)
+        clip: true
+
+        Item {
+            id: keys
+            focus: true
+            Keys.onPressed: event => {
+                const p = sheet.player;
+                if (event.key === Qt.Key_Escape)
+                    sheet.shown = false;
+                else if (!p)
+                    return;
+                else if (event.key === Qt.Key_Space && p.canTogglePlaying)
+                    p.togglePlaying();
+                else if (event.key === Qt.Key_Left && p.canSeek)
+                    p.position = Math.max(0, p.position - 10);
+                else if (event.key === Qt.Key_Right && p.canSeek)
+                    p.position = Math.min(p.length, p.position + 10);
+                else if (event.key === Qt.Key_P && p.canGoPrevious)
+                    p.previous();
+                else if (event.key === Qt.Key_N && p.canGoNext)
+                    p.next();
+                else
+                    return;
+                event.accepted = true;
+            }
+        }
+
+        // The blurred cover is pinned to the screen: only the sheet's edge moves over it.
+        Item {
+            y: -glass.y
+            width: sheet.width
+            height: sheet.screen ? sheet.screen.height : sheet.sheetH
+            Rectangle {
+                anchors.fill: parent
+                color: "#" + NixInfo.palette.bg0
+            }
+            Image {
+                id: blurSource
+                anchors.fill: parent
+                source: sheet.now.cover ? "file://" + sheet.now.cover : ""
+                sourceSize: Qt.size(240, 150)
+                fillMode: Image.PreserveAspectCrop
+                visible: false
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: blurSource
+                visible: blurSource.status === Image.Ready && !sheet.calm
+                blurEnabled: true
+                blurMax: 64
+                blur: 1.0
+                saturation: 0.35
+                brightness: -0.25
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: Qt.rgba(0x19 / 255, 0x17 / 255, 0x24 / 255, sheet.calm ? 1 : 0.35)
+            }
+            Image {
+                anchors.fill: parent
+                source: "file://" + NixInfo.grain
+                fillMode: Image.Tile
+                opacity: 0.06
+            }
+        }
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width
@@ -134,133 +212,239 @@ PanelWindow {
             color: Qt.rgba(1, 1, 1, 0.08)
         }
 
-        // Zone A: workspace.
-        Column {
-            x: 64
-            y: 28
-            width: 560
-            spacing: 6
-            PlainText {
-                text: {
-                    const w = sheet.workspaces.find(w => w.is_focused);
-                    return w ? (w.name || String(w.idx)) : "";
-                }
-                color: sheet.fg
-                font.pixelSize: 96
-                font.weight: Font.Bold
-                width: 560
-            }
-            PlainText {
-                text: sheet.workspaces.filter(w => !w.is_focused).map(w => w.name || String(w.idx)).join("    ")
-                color: sheet.grey
-                font.pixelSize: 18
-                width: 560
-            }
-        }
-        PlainText {
-            x: 64
-            y: 210
-            text: "Super+O vue   Super+D lancer   Super+M albums   Super+B fermer"
-            color: sheet.grey
-            font.family: sheet.mono
-            font.pixelSize: 14
+        Image {
+            id: cover
+            width: sheet.sheetH
+            height: sheet.sheetH
+            source: sheet.now.cover ? "file://" + sheet.now.cover : ""
+            sourceSize: Qt.size(512, 512)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
         }
 
-        // Zone B: track.
-        Row {
-            x: 680
-            y: 48
-            spacing: 24
-            Image {
-                width: 160
-                height: 160
-                source: sheet.now.cover ? "file://" + sheet.now.cover : ""
-                sourceSize: Qt.size(192, 192)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
+        // Track, over the album year.
+        Item {
+            x: (cover.status === Image.Ready ? sheet.sheetH : 0) + 36 * sheet.u
+            width: sheet.width - x - sheet.rightW - 90 * sheet.u
+            height: sheet.sheetH
+            PlainText {
+                y: 14 * sheet.u
+                text: sheet.now.year ? String(sheet.now.year) : ""
+                color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.06)
+                font.family: sheet.sans
+                font.weight: Font.Black
+                font.pixelSize: 170 * sheet.u
+                font.letterSpacing: -10 * sheet.u
             }
-            Column {
-                width: 376
-                spacing: 6
-                PlainText {
-                    text: sheet.now.track || "à l'arrêt"
-                    color: sheet.fg
-                    font.pixelSize: 32
-                    font.weight: Font.DemiBold
-                    width: 376
-                }
-                PlainText {
-                    text: sheet.now.artist || ""
-                    color: sheet.fg
-                    font.pixelSize: 18
-                    width: 376
-                }
-                PlainText {
-                    text: (sheet.now.album || "") + (sheet.now.year ? ", " + sheet.now.year : "")
-                    color: sheet.grey
-                    font.pixelSize: 18
-                    width: 376
-                }
-                Item {
-                    width: 376
-                    height: 18
-                    visible: sheet.player !== null && sheet.player.length > 0
+            PlainText {
+                y: 30 * sheet.u
+                width: parent.width
+                text: sheet.now.track || "à l'arrêt"
+                // Long names shrink to fit first; only absurd ones get cut.
+                elide: Text.ElideRight
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 30 * sheet.u
+                color: sheet.fg
+                font.family: sheet.sans
+                font.weight: Font.Bold
+                font.pixelSize: 54 * sheet.u
+                font.letterSpacing: -1.5 * sheet.u
+            }
+            PlainText {
+                y: 98 * sheet.u
+                x: 2 * sheet.u
+                width: parent.width
+                text: [sheet.now.artist, sheet.now.album].filter(x => x).join("  ·  ")
+                elide: Text.ElideRight
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 10 * sheet.u
+                color: sheet.grey
+                font.family: sheet.sans
+                font.weight: Font.Bold
+                font.pixelSize: 13 * sheet.u
+                font.letterSpacing: 2.5 * sheet.u
+                font.capitalization: Font.AllUppercase
+            }
+            // Equaliser and progress bar in one: played bars in the accent, the rest dimmed.
+            Row {
+                id: eq
+                x: 2 * sheet.u
+                y: 126 * sheet.u
+                height: 60 * sheet.u
+                spacing: 4 * sheet.u
+                Repeater {
+                    model: sheet.nBars
                     Rectangle {
-                        y: 8
-                        width: parent.width
-                        height: 2
-                        color: Qt.rgba(1, 1, 1, 0.16)
-                    }
-                    Rectangle {
-                        y: 8
-                        height: 2
-                        width: sheet.player ? parent.width * Math.min(1, sheet.player.position / sheet.player.length) : 0
-                        color: sheet.accent
+                        required property int index
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 5 * sheet.u
+                        radius: 2
+                        // cava levels while playing; a still pattern otherwise.
+                        height: (4 + (sheet.levels.length ? sheet.levels[index] * 0.56 : [4, 8, 5, 10, 6, 9, 4, 7][index % 8])) * sheet.u
+                        color: index === sheet.hoverBar ? sheet.fg : index < Math.floor(sheet.nBars * sheet.progress) ? sheet.accent : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.28)
+                        Behavior on height {
+                            NumberAnimation {
+                                duration: 90
+                                easing.type: Easing.OutCubic
+                            }
+                        }
                     }
                 }
+            }
+            // Click a bar to seek there; the hovered bar lights up.
+            MouseArea {
+                x: eq.x
+                y: eq.y
+                width: eq.width
+                height: eq.height
+                enabled: sheet.player !== null && sheet.player.canSeek && sheet.player.length > 0
+                hoverEnabled: true
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onPositionChanged: mouse => sheet.hoverBar = Math.floor(mouse.x / width * sheet.nBars)
+                onExited: sheet.hoverBar = -1
+                onClicked: mouse => sheet.player.position = Math.max(0, Math.min(1, mouse.x / width)) * sheet.player.length
+            }
+            Row {
+                x: eq.x + eq.width + 24 * sheet.u
+                y: eq.y + eq.height / 2 - height / 2
+                spacing: 14 * sheet.u
+                visible: sheet.player !== null
                 PlainText {
-                    visible: sheet.player !== null && sheet.player.length > 0
-                    text: sheet.player ? sheet.clock(sheet.player.position) + " / " + sheet.clock(sheet.player.length) : ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: sheet.player && sheet.player.length > 0 ? sheet.clock(sheet.player.position) + " / " + sheet.clock(sheet.player.length) : ""
                     color: sheet.grey
                     font.family: sheet.mono
-                    font.pixelSize: 14
+                    font.pixelSize: 14 * sheet.u
+                }
+                Repeater {
+                    // Previous, play/pause, next.
+                    model: [
+                        ["\u{f04ae}", () => sheet.player.previous(), sheet.player && sheet.player.canGoPrevious],
+                        [sheet.playing ? "\u{f03e4}" : "\u{f040a}", () => sheet.player.togglePlaying(), sheet.player && sheet.player.canTogglePlaying],
+                        ["\u{f04ad}", () => sheet.player.next(), sheet.player && sheet.player.canGoNext]
+                    ]
+                    PlainText {
+                        id: btn
+                        required property var modelData
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData[0]
+                        color: !modelData[2] ? "#" + NixInfo.palette.bg3 : press.containsMouse ? sheet.fg : sheet.grey
+                        font.family: sheet.glyphs
+                        font.pixelSize: 22 * sheet.u
+                        MouseArea {
+                            id: press
+                            anchors.fill: parent
+                            anchors.margins: -6 * sheet.u
+                            enabled: !!btn.modelData[2]
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: btn.modelData[1]()
+                        }
+                    }
+                }
+            }
+            Row {
+                y: 204 * sheet.u
+                x: 2 * sheet.u
+                spacing: 20 * sheet.u
+                Repeater {
+                    model: sheet.workspaces
+                    PlainText {
+                        id: ws
+                        required property var modelData
+                        required property int index
+                        // niri always keeps an empty workspace last: shown as "+".
+                        text: index === sheet.workspaces.length - 1 && modelData.active_window_id === null && !modelData.name ? "+" : (modelData.name || String(modelData.idx))
+                        color: modelData.is_focused ? sheet.fg : "#" + NixInfo.palette.bg3
+                        font.family: sheet.sans
+                        font.weight: Font.Bold
+                        font.pixelSize: 24 * sheet.u
+                        Rectangle {
+                            visible: ws.modelData.is_focused
+                            anchors.top: parent.bottom
+                            anchors.topMargin: 2 * sheet.u
+                            width: parent.width
+                            height: 3 * sheet.u
+                            radius: 3
+                            color: sheet.accent
+                        }
+                    }
                 }
             }
         }
-        Timer {
-            running: sheet.visible && sheet.player !== null
-            interval: 1000
-            repeat: true
-            onTriggered: sheet.player.positionChanged()
-        }
 
-        // Zone C: time and state.
+        // Time and date.
         Column {
             anchors.right: parent.right
-            anchors.rightMargin: 64
-            y: 20
-            width: 560
-            spacing: 4
+            anchors.rightMargin: 48 * sheet.u
+            y: 14 * sheet.u
+            spacing: 2 * sheet.u
             PlainText {
                 anchors.right: parent.right
                 text: sheet.now_time
                 color: sheet.fg
-                font.pixelSize: 96
-                font.weight: Font.Bold
+                font.family: sheet.sans
+                font.weight: Font.Medium
+                font.pixelSize: 96 * sheet.u
+                font.letterSpacing: -2 * sheet.u
             }
             PlainText {
                 anchors.right: parent.right
-                text: sheet.netLine
+                anchors.rightMargin: 6 * sheet.u
+                text: sheet.now_date
                 color: sheet.grey
-                font.family: sheet.mono
-                font.pixelSize: 14
+                font.family: sheet.sans
+                font.weight: Font.Bold
+                font.pixelSize: 13 * sheet.u
+                font.letterSpacing: 2.5 * sheet.u
+                font.capitalization: Font.AllUppercase
             }
-            PlainText {
-                anchors.right: parent.right
-                text: (sheet.batLow ? "▲ " : "") + "cpu " + sheet.spark + "    " + sheet.batLine
-                color: sheet.batLow ? sheet.fg : sheet.grey
-                font.family: sheet.mono
-                font.pixelSize: 14
+        }
+        // Machine state: four small gauges (label, value, a hairline meter).
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: 50 * sheet.u
+            y: 196 * sheet.u
+            spacing: 28 * sheet.u
+            Repeater {
+                model: [
+                    ["son", sheet.volLine, sheet.sink && sheet.sink.audio && !sheet.sink.audio.muted ? sheet.sink.audio.volume : 0, false],
+                    ["batterie", sheet.bat.ready ? Math.round(sheet.bat.percentage * 100) + " %" : "–", sheet.bat.ready ? sheet.bat.percentage : 0, sheet.batLow],
+                    ["cpu", sheet.cpu + " %", sheet.cpu / 100, false],
+                    ["mémoire", sheet.ram, sheet.ramFrac, false]
+                ]
+                Column {
+                    id: gauge
+                    required property var modelData
+                    readonly property color tone: modelData[3] ? "#" + NixInfo.palette.red : sheet.fg
+                    spacing: 5 * sheet.u
+                    PlainText {
+                        text: gauge.modelData[0]
+                        color: sheet.grey0
+                        font.family: sheet.sans
+                        font.weight: Font.Bold
+                        font.pixelSize: 10 * sheet.u
+                        font.letterSpacing: 2 * sheet.u
+                        font.capitalization: Font.AllUppercase
+                    }
+                    PlainText {
+                        text: gauge.modelData[1]
+                        color: gauge.tone
+                        font.family: sheet.sans
+                        font.weight: Font.Medium
+                        font.pixelSize: 18 * sheet.u
+                    }
+                    Rectangle {
+                        width: 60 * sheet.u
+                        height: 2 * sheet.u
+                        color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.16)
+                        Rectangle {
+                            width: parent.width * Math.max(0, Math.min(1, gauge.modelData[2]))
+                            height: parent.height
+                            color: gauge.tone
+                        }
+                    }
+                }
             }
         }
     }

@@ -16,6 +16,8 @@ in
     { self', ... }:
     { pkgs, ... }:
     {
+      # The feuille uses every weight of Hanken Grotesk.
+      fonts.packages = [ pkgs.hanken-grotesk ];
       environment.systemPackages = [
         self'.packages.quickshell
         self'.packages.platine
@@ -71,6 +73,25 @@ in
           font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Black.ttf";
           grain = "${grain}";
           pkill = "${pkgs.procps}/bin/pkill";
+          # Spectrum for the feuille equaliser: 48 bars, 0-100, one frame per line.
+          cava = "${pkgs.cava}/bin/cava";
+          cavaConf = "${pkgs.writeText "platine-cava.conf" ''
+            [general]
+            bars = 48
+            framerate = 30
+            sleep_timer = 0
+            [input]
+            method = pipewire
+            source = auto
+            [output]
+            method = raw
+            channels = mono
+            raw_target = /dev/stdout
+            data_format = ascii
+            ascii_max_range = 100
+            bar_delimiter = 59
+            frame_delimiter = 10
+          ''}";
         };
       };
 

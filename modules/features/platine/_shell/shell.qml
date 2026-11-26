@@ -101,7 +101,6 @@ ShellRoot {
         now: shell.now
         accent: shell.accent
         calm: shell.calm
-        columns: shell.rev >= 0 ? NiriState.columns(shell.niri, Quickshell.screens[0].name) : []
         workspaces: shell.rev >= 0 ? Object.values(shell.niri.workspaces).filter(w => w.output === Quickshell.screens[0].name).sort((a, b) => a.idx - b.idx) : []
     }
 }

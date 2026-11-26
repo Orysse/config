@@ -173,13 +173,5 @@ binds {
     XF86MonBrightnessDown allow-when-locked=true { spawn "osd-brightness" "down"; }
 }
 
-// The feuille requests its own blur region; blur the windows under it, not the wallpaper.
-layer-rule {
-    match namespace="^platine-feuille$"
-    background-effect {
-        xray false
-    }
-}
-
 // Calm mode (opaque, no animation), written by Platine; must stay last.
 include optional=true "/run/user/1000/platine/calm.kdl"
