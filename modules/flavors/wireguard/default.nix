@@ -1,7 +1,7 @@
 # tunnels     : profils NetworkManager (nmcli connection up <nom>, sans sudo) ; seuls les
 #               secrets (private-key, PSK) viennent de nix-secrets.
 # wgQuickFiles : .conf wg-quick complets chiffrés, pour un tunnel pas encore migré.
-# Nom = nom d'interface : 15 caractères max, préfixe wg- (repéré par waybar).
+# Nom = nom d'interface : 15 caractères max, préfixe wg- (repéré par la feuille de Platine).
 { inputs, ... }:
 {
   flake.nixosModules.wireguard =

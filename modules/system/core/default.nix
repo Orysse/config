@@ -47,7 +47,7 @@
         enableNotifications = true;
         extraArgs = [
           "--avoid"
-          "^(niri|quickshell|waybar|gpg-agent|systemd)$"
+          "^(niri|quickshell|gpg-agent|systemd)$"
         ];
       };
       environment.systemPackages = with pkgs; [

@@ -19,7 +19,6 @@
         fuzzel
         kanshi
         swaylock
-        waybar
         session
         platine
         cliphist
