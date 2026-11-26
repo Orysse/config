@@ -5,7 +5,6 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
-import QtQuick.Effects
 import NixInfo
 
 // The feuille: a sheet that drops from the top edge on Super+B. Cover, track over the album
@@ -25,7 +24,8 @@ PanelWindow {
     readonly property string mono: "IBM Plex Mono"
     readonly property string glyphs: "Symbols Nerd Font"
     // Sizes follow the screen width (drawn for 1920).
-    readonly property real u: width / 1920
+    // From the screen, not the window: the window width follows visible, which follows u.
+    readonly property real u: screen ? screen.width / 1920 : 1
     readonly property real sheetH: 260 * u
     // Text column: from the cover to the clock column.
     readonly property real rightW: 340 * u
@@ -133,6 +133,9 @@ PanelWindow {
             sheet.ramFrac = used / Math.max(1, total);
         }
     }
+    Process {
+        id: focusWs
+    }
 
     // Wi-Fi network and VPN tunnels (WireGuard, Tailscale), from NetworkManager while open.
     property string wifi: ""
@@ -170,6 +173,15 @@ PanelWindow {
         objects: sheet.sink ? [sheet.sink] : []
     }
     readonly property string volLine: sink && sink.audio ? (sink.audio.muted ? "muet" : String(Math.round(sink.audio.volume * 100))) : "–"
+    // Audio outputs: the son gauge names the current one; a click on its value moves to the next.
+    // Device names (Bluetooth ones are set by the device) are untrusted: plain text, capped.
+    readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && n.audio && !n.isStream)
+    readonly property string sinkName: sink ? (sink.nickname || sink.description || sink.name || "").slice(0, 40) : ""
+    function nextSink() {
+        if (sinks.length < 2)
+            return;
+        Pipewire.preferredDefaultAudioSink = sinks[(sinks.indexOf(sink) + 1) % sinks.length];
+    }
     readonly property var bat: UPower.displayDevice
     readonly property bool batLow: bat.ready && UPower.onBattery && bat.percentage <= 0.20
 
@@ -206,42 +218,13 @@ PanelWindow {
         }
 
         // The blurred cover is pinned to the screen: only the sheet's edge moves over it.
-        Item {
+        Backdrop {
             y: -glass.y
             width: sheet.width
             height: sheet.screen ? sheet.screen.height : sheet.sheetH
-            Rectangle {
-                anchors.fill: parent
-                color: "#" + NixInfo.palette.bg0
-            }
-            Image {
-                id: blurSource
-                anchors.fill: parent
-                source: sheet.now.cover ? "file://" + sheet.now.cover : ""
-                sourceSize: Qt.size(240, 150)
-                fillMode: Image.PreserveAspectCrop
-                visible: false
-            }
-            MultiEffect {
-                anchors.fill: parent
-                source: blurSource
-                visible: blurSource.status === Image.Ready && !sheet.calm
-                blurEnabled: true
-                blurMax: 64
-                blur: 1.0
-                saturation: 0.35
-                brightness: -0.25
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.rgba(0x19 / 255, 0x17 / 255, 0x24 / 255, sheet.calm ? 1 : 0.35)
-            }
-            Image {
-                anchors.fill: parent
-                source: "file://" + NixInfo.grain
-                fillMode: Image.Tile
-                opacity: 0.06
-            }
+            cover: sheet.now.cover || ""
+            calm: sheet.calm
+            veilAlpha: 0.35
         }
 
         Image {
@@ -387,7 +370,7 @@ PanelWindow {
                         required property int index
                         // niri always keeps an empty workspace last: shown as "+".
                         text: index === sheet.workspaces.length - 1 && modelData.active_window_id === null && !modelData.name ? "+" : (modelData.name || String(modelData.idx))
-                        color: modelData.is_focused ? sheet.fg : "#" + NixInfo.palette.bg3
+                        color: modelData.is_focused ? sheet.fg : wsHover.containsMouse ? sheet.grey : "#" + NixInfo.palette.bg3
                         font.family: sheet.sans
                         font.weight: Font.Bold
                         font.pixelSize: 24 * sheet.u
@@ -399,6 +382,19 @@ PanelWindow {
                             height: 3 * sheet.u
                             radius: 3
                             color: sheet.accent
+                        }
+                        // Click: go to that workspace (the fil does its lap) and close the sheet.
+                        MouseArea {
+                            id: wsHover
+                            anchors.fill: parent
+                            anchors.margins: -8 * sheet.u
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                focusWs.command = [NixInfo.niri, "msg", "action", "focus-workspace", String(ws.modelData.idx)];
+                                focusWs.running = true;
+                                sheet.shown = false;
+                            }
                         }
                     }
                 }
@@ -440,7 +436,7 @@ PanelWindow {
             spacing: 28 * sheet.u
             Repeater {
                 model: [
-                    ["son", sheet.volLine, sheet.sink && sheet.sink.audio && !sheet.sink.audio.muted ? sheet.sink.audio.volume : 0, false],
+                    ["son" + (sheet.sinkName ? " · " + sheet.sinkName : ""), sheet.volLine, sheet.sink && sheet.sink.audio && !sheet.sink.audio.muted ? sheet.sink.audio.volume : 0, false],
                     ["batterie", sheet.bat.ready ? Math.round(sheet.bat.percentage * 100) + " %" : "–", sheet.bat.ready ? sheet.bat.percentage : 0, sheet.batLow],
                     ["cpu", sheet.cpu + " %", sheet.cpu / 100, false],
                     ["mémoire", sheet.ram, sheet.ramFrac, false],
@@ -454,6 +450,8 @@ PanelWindow {
                     spacing: 5 * sheet.u
                     PlainText {
                         text: gauge.modelData[0]
+                        width: Math.min(implicitWidth, 180 * sheet.u)
+                        elide: Text.ElideRight
                         color: sheet.grey0
                         font.family: sheet.sans
                         font.weight: Font.Bold
@@ -470,6 +468,12 @@ PanelWindow {
                         font.family: sheet.sans
                         font.weight: Font.Medium
                         font.pixelSize: 18 * sheet.u
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: gauge.modelData[0].startsWith("son") && sheet.sinks.length > 1
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: sheet.nextSink()
+                        }
                     }
                     Rectangle {
                         visible: gauge.modelData[2] >= 0

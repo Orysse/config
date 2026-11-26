@@ -135,7 +135,7 @@ PanelWindow {
         }
     }
 
-    // Accent files for niri, kitty and fuzzel. Only the first screen writes them.
+    // Accent files for niri and kitty. Only the first screen writes them.
     FileView {
         id: niriAccent
         path: NixInfo.runtime + "/accent.kdl"
@@ -145,12 +145,6 @@ PanelWindow {
     FileView {
         id: kittyAccent
         path: NixInfo.runtime + "/kitty.conf"
-        atomicWrites: true
-        blockLoading: true
-    }
-    FileView {
-        id: fuzzelAccent
-        path: NixInfo.runtime + "/fuzzel.ini"
         atomicWrites: true
         blockLoading: true
     }
@@ -164,8 +158,6 @@ PanelWindow {
             return;
         niriAccent.setText("layout {\n    focus-ring {\n        active-color \"" + hex + "\"\n    }\n}\n");
         kittyAccent.setText("cursor " + hex + "\nactive_border_color " + hex + "\n" + (calm ? "background_opacity 1.0\n" : ""));
-        const h = hex.slice(1);
-        fuzzelAccent.setText("[colors]\nmatch=" + h + "ff\nselection-match=" + h + "ff\nborder=" + h + "ff\n");
         kittyReload.running = true;
     }
 

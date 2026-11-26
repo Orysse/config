@@ -15,6 +15,7 @@ Item {
     property string status: ""
     property bool busy: false
     property bool fingerAvailable: true
+    readonly property bool locked: lock.locked
     property bool calm: false
     // The glyph lives in each lock surface (its own context): it listens for this.
     signal refused()

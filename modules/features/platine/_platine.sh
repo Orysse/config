@@ -18,6 +18,54 @@ refresh_albums() {
   fi
 }
 
+
+# Navidrome (Subsonic API) with the owner's account; the password stays in the sops file and in
+# this process: the per-request token goes to curl through stdin, never through argv.
+nd=https://navidrome.abe.lc
+nd_user=abelc
+pass_file=${NAVIDROME_PASSWORD_FILE:-/run/secrets/api/navidrome}
+subsonic() {
+  local method=$1 query=$2 salt token
+  [ -r "$pass_file" ] || return 1
+  salt=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  token=$(printf '%s%s' "$(<"$pass_file")" "$salt" | md5sum | cut -d' ' -f1)
+  printf 'url = "%s/rest/%s?u=%s&t=%s&s=%s&v=1.16.1&c=platine&f=json&%s"\n' \
+    "$nd" "$method" "$nd_user" "$token" "$salt" "$query" |
+    curl --fail -sS --proto '=https' --max-redirs 0 --max-time 10 --max-filesize 3000000 -K -
+}
+
+# Lyrics and file details of the playing track, for the music mode. Once per track.
+last_key=""
+details() {
+  local artist=$1 album=$2 track=$3 key q res song sid lyr
+  key="$artist|$album|$track"
+  [ "$key" != "$last_key" ] || return 0
+  last_key=$key
+  rm -f "$dir/lyrics.json"
+  [ -n "$track" ] || return 0
+  q=$(jq -rn --arg q "$track" '$q | @uri')
+  res=$(subsonic search3 "query=$q&songCount=20&albumCount=0&artistCount=0") || {
+    echo "platine: navidrome unreachable" >&2
+    return 0
+  }
+  song=$(jq -c --arg t "$track" --arg a "$album" '
+    (.["subsonic-response"].searchResult3.song // []) as $s
+    | ($s | map(select(.title == $t and .album == $a))) + ($s | map(select(.title == $t))) | first // empty
+  ' <<<"$res")
+  [ -n "$song" ] || return 0
+  sid=$(jq -r '.id' <<<"$song")
+  [[ $sid =~ ^[A-Za-z0-9_-]{1,64}$ ]] || return 0
+  lyr=$(subsonic getLyricsBySongId "id=$sid") || lyr='{}'
+  # Untrusted text again: same cleaning, lines capped.
+  jq -n --argjson s "$song" --argjson l "$lyr" '
+    def clean: gsub("[\u0000-\u001f\u007f‪-‮⁦-⁩]"; "") | .[0:200];
+    (($l["subsonic-response"].lyricsList.structuredLyrics) // []) as $all
+    | ((($all | map(select(.synced)) | first) // ($all | first)) // {}) as $ly
+    | {track_no: $s.track, disc: $s.discNumber, suffix: (($s.suffix // "") | clean), rate: $s.samplingRate,
+       bits: $s.bitDepth, synced: ($ly.synced // false),
+       lines: ((($ly.line // [])[0:400]) | map({t: ((.start // 0) / 1000), text: ((.value // "") | clean)}))}
+  ' >"$dir/lyrics.json.tmp" && mv "$dir/lyrics.json.tmp" "$dir/lyrics.json"
+}
 meta() { playerctl --player=Feishin metadata "$1" 2>/dev/null || true; }
 
 handle() {
@@ -65,6 +113,7 @@ handle() {
      year: $m.year, track: ($track | clean), status: ($status | clean)}
   ' >"$dir/now.json.tmp"
   mv "$dir/now.json.tmp" "$dir/now.json"
+  details "$artist" "$album" "$track"
   # The greeter (another user) shows the last album: album fields only, never the track.
   greeter=/var/lib/platine-greeter
   if [ -w "$greeter" ]; then

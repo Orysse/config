@@ -17,7 +17,6 @@
     {
       systemd.user.services = {
         wlsunset = daemon "${pkgs.wlsunset}/bin/wlsunset -l 48.85 -L 2.35 -t 4800";
-        polkit-gnome = daemon "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
         wl-clip-persist = daemon "${pkgs.wl-clip-persist}/bin/wl-clip-persist --clipboard both";
         swayidle =
           let

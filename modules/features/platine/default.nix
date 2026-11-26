@@ -23,6 +23,7 @@ in
         self'.packages.platine
         self'.packages.osd-volume
         self'.packages.osd-brightness
+        self'.packages.platine-pinentry
         pkgs.libnotify
       ];
       # Lock screen: a password-only service and a fingerprint-only one, run in parallel.
@@ -33,8 +34,25 @@ in
         session include login
       '';
 
+      # gpg-agent asks the YubiKey PIN through the shell (pinentry-curses without it).
+      programs.gnupg.agent.pinentryPackage = self'.packages.platine-pinentry;
+
+      # Power button: a short press goes to niri (session screen), a long one powers off.
+      services.logind.settings.Login = {
+        HandlePowerKey = "ignore";
+        HandlePowerKeyLongPress = "poweroff";
+      };
+
       # Battery level for the fil.
       services.upower.enable = true;
+
+      # Navidrome password (owner's account) for the follower: lyrics and file details of the track.
+      sops.secrets."api/navidrome" = {
+        sopsFile = inputs.nix-secrets + "/secrets/api/navidrome.yaml";
+        key = "password";
+        owner = "abel";
+        mode = "0400";
+      };
       # The single shell: wallpaper and poster now, fil, feuille and notifications later.
       systemd.user.services.quickshell = session // {
         serviceConfig = {
@@ -74,6 +92,55 @@ in
           grain = "${grain}";
           pkill = "${pkgs.procps}/bin/pkill";
           nmcli = "${pkgs.networkmanager}/bin/nmcli";
+          niri = "${pkgs.niri}/bin/niri";
+          cliphist = "${pkgs.cliphist}/bin/cliphist";
+          # Launcher actions that outlive the shell, run by niri. Arguments are checked here too.
+          launcherAct = "${pkgs.writeShellApplication {
+            name = "platine-launcher-act";
+            runtimeInputs = [
+              pkgs.cliphist
+              pkgs.wl-clipboard
+              pkgs.jq
+              pkgs.websocat
+              pkgs.libnotify
+              pkgs.coreutils
+            ];
+            text = ''
+              case ''${1:-} in
+                copy) printf '%s' "$2" | wl-copy ;;
+                # Clipboard entries go by id only: their text never shows up in a command line.
+                clip)
+                  [[ $2 =~ ^[0-9]{1,12}$ ]] || exit 1
+                  cliphist decode "$2" | wl-copy
+                  ;;
+                # Feishin drops a message whose socket closes right away: hold it open 1 s.
+                album)
+                  [[ $2 =~ ^[A-Za-z0-9]{1,40}$ ]] || exit 1
+                  if ! { jq -nc --arg id "$2" '{event: "play-album", id: $id}'; sleep 1; } | websocat -u ws://127.0.0.1:4333; then
+                    notify-send "Feishin n'écoute pas sur 4333"
+                  fi
+                  ;;
+                *) exit 1 ;;
+              esac
+            '';
+          }}/bin/platine-launcher-act";
+          # Click on the capture card: annotate the shot. Enter saves over the file and copies.
+          captureEdit = "${pkgs.writeShellScript "platine-capture-edit" ''
+            exec ${pkgs.satty}/bin/satty --config ${pkgs.writeText "satty.toml" ''
+              [general]
+              early-exit = true
+              initial-tool = "arrow"
+              copy-command = "${pkgs.wl-clipboard}/bin/wl-copy"
+              actions-on-enter = ["save-to-clipboard", "save-to-file", "exit"]
+              actions-on-escape = ["exit"]
+              disable-notifications = true
+              [font]
+              family = "Hanken Grotesk"
+              style = "Bold"
+              [color-palette]
+              palette = ["#${palette.purple}", "#${palette.red}", "#${palette.yellow}", "#${palette.aqua}", "#${palette.fg}", "#${palette.bg0}"]
+            ''} --filename "$1" --output-filename "$1"
+          ''}";
           # Spectrum for the feuille equaliser: 48 bars, 0-100, one frame per line.
           cava = "${pkgs.cava}/bin/cava";
           cavaConf = "${pkgs.writeText "platine-cava.conf" ''
@@ -87,6 +154,25 @@ in
             [output]
             method = raw
             channels = mono
+            raw_target = /dev/stdout
+            data_format = ascii
+            ascii_max_range = 100
+            bar_delimiter = 59
+            frame_delimiter = 10
+          ''}";
+          # The music mode's two channels: 192 bars, the left half is the left channel
+          # (high to low), the right half the right channel (low to high).
+          cavaStereoConf = "${pkgs.writeText "platine-cava-stereo.conf" ''
+            [general]
+            bars = 192
+            framerate = 40
+            sleep_timer = 0
+            [input]
+            method = pipewire
+            source = auto
+            [output]
+            method = raw
+            channels = stereo
             raw_target = /dev/stdout
             data_format = ascii
             ascii_max_range = 100
@@ -173,6 +259,17 @@ in
         text = builtins.readFile ./_osd-brightness.sh;
       };
 
+      # YubiKey PIN prompts in the shell; named pinentry so age-plugin-yubikey finds it on PATH.
+      packages.platine-pinentry = pkgs.writeShellApplication {
+        name = "pinentry";
+        runtimeInputs = [
+          self'.packages.quickshell
+          pkgs.pinentry-curses
+          pkgs.coreutils
+        ];
+        text = builtins.readFile ./_pinentry.sh;
+      };
+
       packages.platine = pkgs.writeShellApplication {
         name = "platine";
         runtimeInputs = with pkgs; [
@@ -195,6 +292,8 @@ in
           }
           ''
             node ${./_test-accent.mjs} ${./_shell/Accent.js}
+            node ${./_test-launch.mjs} ${./_shell/Launch.js}
+            bash ${./_test-pinentry.sh} ${./_pinentry.sh}
             node ${./_test-niri.mjs} ${./_shell/NiriState.js} ${./_test-niri-events.jsonl}
             # Tag text must never reach a rich-text component, and the token-bearing art URL is never read.
             if grep -rnE '^\s*(Text|Label|TextEdit|TextInput|TextArea) \{' ${./_shell} ${./_greeter} | grep -v -e PlainText.qml -e Secret.qml; then

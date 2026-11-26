@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma library\n/, "");
-const N = new Function(src + "; return { empty, apply, columns };")();
+const N = new Function(src + "; return { empty, apply, columns, casting };")();
 let s = N.empty();
 for (const line of fs.readFileSync(process.argv[3], "utf8").split("\n").filter(Boolean)) s = N.apply(s, JSON.parse(line));
 const cols = N.columns(s, "eDP-1");
@@ -14,4 +14,14 @@ s = N.apply(s, { WindowOpenedOrChanged: { window: { id: 999, workspace_id: Objec
 assert.equal(N.columns(s, "eDP-1").length, cols.length + 1);
 s = N.apply(s, { WindowClosed: { id: 999 } });
 assert.equal(N.columns(s, "eDP-1").length, cols.length);
+// Casts: a screencast starts, pauses, stops.
+assert.equal(N.casting(s), false);
+s = N.apply(s, { CastStartedOrChanged: { cast: { stream_id: 7, is_active: true } } });
+assert.equal(N.casting(s), true);
+s = N.apply(s, { CastStartedOrChanged: { cast: { stream_id: 7, is_active: false } } });
+assert.equal(N.casting(s), false);
+s = N.apply(s, { CastsChanged: { casts: [{ stream_id: 8, is_active: true }] } });
+assert.equal(N.casting(s), true);
+s = N.apply(s, { CastStopped: { stream_id: 8 } });
+assert.equal(N.casting(s), false);
 console.log("niri replay passed");

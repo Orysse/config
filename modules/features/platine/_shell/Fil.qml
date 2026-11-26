@@ -98,4 +98,13 @@ PanelWindow {
         visible: fil.discharging && fil.battery <= 0.20
         color: fil.battery <= 0.10 ? "#" + NixInfo.palette.red : "#" + NixInfo.palette.yellow
     }
+
+    // Screen capture under way (screencast, window cast, screencopy): a red corner on the left.
+    property bool casting: false
+    Rectangle {
+        visible: fil.casting
+        width: 24
+        height: 8
+        color: "#" + NixInfo.palette.red
+    }
 }

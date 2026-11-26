@@ -57,6 +57,8 @@ ShellRoot {
                 }
                 if (event.Ok !== undefined || event.Err !== undefined)
                     return;
+                if (event.ScreenshotCaptured)
+                    captureCard.show(event.ScreenshotCaptured.path);
                 NiriState.apply(shell.niri, event);
                 shell.rev++;
             }
@@ -76,8 +78,21 @@ ShellRoot {
         calm: shell.calm
     }
     Lock {
+        id: lockItem
         veil: shell.veil
         now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+    }
+    Session {
+        screen: Quickshell.screens[0]
+        now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+        locked: lockItem.locked
+    }
+    Prompt {
+        screen: Quickshell.screens[0]
         accent: shell.accent
         calm: shell.calm
     }
@@ -106,6 +121,7 @@ ShellRoot {
                 // Hidden while the feuille carries it, or while the gauge stands in for it.
                 lowered: (feuille.shown && perScreen.modelData === feuille.screen) || (osdItem.visible && perScreen.modelData === osdItem.screen)
                 traceCover: trace.cover
+                casting: shell.rev >= 0 && NiriState.casting(shell.niri)
                 trackX: trace.trackX
             }
             Trace {
@@ -131,6 +147,25 @@ ShellRoot {
                 shell.now = JSON.parse(text());
             } catch (e) {}
         }
+    }
+    MusicMode {
+        screen: Quickshell.screens[0]
+        now: shell.now
+        accent: shell.accent
+        veil: shell.veil
+        calm: shell.calm
+    }
+    Launcher {
+        screen: Quickshell.screens[0]
+        now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+    }
+    Capture {
+        id: captureCard
+        screen: Quickshell.screens[0]
+        accent: shell.accent
+        calm: shell.calm
     }
     Feuille {
         id: feuille

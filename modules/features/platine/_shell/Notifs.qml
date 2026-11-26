@@ -45,6 +45,11 @@ PanelWindow {
         imageSupported: false
         actionsSupported: false
         onNotification: n => {
+            // niri's own screenshot notice: the capture card (Capture.qml) stands in for it.
+            if (n.appName === "niri" && n.summary === "Screenshot captured") {
+                n.dismiss();
+                return;
+            }
             cards.insert(0, {
                 summary: n.summary,
                 body: n.body,

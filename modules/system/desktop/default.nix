@@ -16,16 +16,16 @@
         tmux
         starship
         git
-        fuzzel
         kanshi
         swaylock
         session
         platine
         cliphist
         niri
-        menus
         atuin
         fish
+        btop
+        zathura
       ];
     in
     {

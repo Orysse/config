@@ -9,6 +9,8 @@ input {
             options "ctrl:nocaps"
         }
     }
+    // The power button opens the session screen (bind below); a long press is logind's.
+    disable-power-key-handling
     touchpad {
         tap
         natural-scroll
@@ -92,25 +94,19 @@ layer-rule {
     place-within-backdrop true
 }
 
-layer-rule {
-    match namespace="^launcher$"
-    background-effect {
-        blur true
-    }
-}
-
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     // System
     Mod+Return { spawn "kitty"; }
-    Mod+D { spawn "fuzzel"; }
+    Mod+D hotkey-overlay-title="Lancer" { spawn "@quickshell@" "ipc" "call" "launcher" "toggle"; }
     Mod+Q repeat=false { close-window; }
     Mod+Shift+E { quit; }
     // Allowed when locked: relocks with a fresh shell if the old one died while locked.
     Mod+X hotkey-overlay-title="Verrouiller" allow-when-locked=true { spawn "@quickshell@" "ipc" "call" "lock" "lock"; }
     // Fallback lock if the shell is down.
     Mod+Shift+X { spawn "swaylock"; }
+    XF86PowerOff allow-when-locked=true { spawn "@quickshell@" "ipc" "call" "session" "power"; }
     Mod+S { screenshot; }
     Print { screenshot-screen; }
     Mod+N { spawn "@quickshell@" "ipc" "call" "notifs" "dismiss"; }
@@ -118,10 +114,11 @@ binds {
     Mod+O repeat=false { toggle-overview; }
 
     // Menus
-    Mod+Shift+P { spawn "@menu-name-workspace@"; }
-    Mod+V { spawn "@menu-clipboard@"; }
-    Mod+M { spawn "@menu-albums@"; }
+    Mod+Shift+P hotkey-overlay-title="Nommer l'espace" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "name"; }
+    Mod+V hotkey-overlay-title="Presse-papiers" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "clip"; }
+    Mod+M hotkey-overlay-title="Albums" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "albums"; }
     Mod+B hotkey-overlay-title="Feuille" { spawn "@quickshell@" "ipc" "call" "feuille" "toggle"; }
+    Mod+P hotkey-overlay-title="Mode musique" { spawn "@quickshell@" "ipc" "call" "music" "toggle"; }
     Mod+Shift+B hotkey-overlay-title="Mode calme" { spawn "@quickshell@" "ipc" "call" "calm" "toggle"; }
 
     // Navigation

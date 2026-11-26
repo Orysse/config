@@ -2,7 +2,7 @@
 // Pure reducer over niri's JSON event stream. Shared by the shell and the node test.
 
 function empty() {
-    return { workspaces: {}, windows: {} };
+    return { workspaces: {}, windows: {}, casts: {} };
 }
 
 function apply(state, event) {
@@ -31,6 +31,13 @@ function apply(state, event) {
         Object.keys(state.windows).forEach(function (id) {
             state.windows[id].is_focused = (state.windows[id].id === e.id);
         });
+    } else if (kind === "CastsChanged") {
+        state.casts = {};
+        e.casts.forEach(function (c) { state.casts[c.stream_id] = c; });
+    } else if (kind === "CastStartedOrChanged") {
+        state.casts[e.cast.stream_id] = e.cast;
+    } else if (kind === "CastStopped") {
+        delete state.casts[e.stream_id];
     } else if (kind === "WindowLayoutsChanged") {
         e.changes.forEach(function (c) {
             if (state.windows[c[0]]) state.windows[c[0]].layout = c[1];
@@ -57,4 +64,9 @@ function columns(state, output) {
     });
     return Object.keys(cols).map(function (k) { return cols[k]; })
         .sort(function (a, b) { return a.index - b.index; });
+}
+
+// True while something is capturing the screen (screencast, window cast, wlr-screencopy).
+function casting(state) {
+    return Object.keys(state.casts).some(function (id) { return state.casts[id].is_active; });
 }

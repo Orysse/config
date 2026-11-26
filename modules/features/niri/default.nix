@@ -32,18 +32,12 @@ in
               "@accent@"
               "@bg0@"
               "@grey@"
-              "@menu-name-workspace@"
-              "@menu-clipboard@"
-              "@menu-albums@"
               "@quickshell@"
             ]
             [
               "#${palette.accent}"
               "#${palette.bg0}"
               "#${palette.grey}"
-              (pkgs.lib.getExe self'.packages.menu-name-workspace)
-              (pkgs.lib.getExe self'.packages.menu-clipboard)
-              (pkgs.lib.getExe self'.packages.menu-albums)
               "${self'.packages.quickshell}/bin/quickshell"
             ]
             (builtins.readFile ./config.kdl);
