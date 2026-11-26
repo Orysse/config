@@ -43,10 +43,11 @@ handle() {
   [[ $cover =~ ^al-[A-Za-z0-9]{1,40}_[0-9a-f]{1,32}$ ]] || cover=""
   path=""
   if [ -n "$cover" ]; then
-    path=$covers/$cover.jpg
+    # 1200 px covers (wall /h/): the lock, greeter and feuille show them large.
+    path=$covers/$cover.h.jpg
     if [ ! -s "$path" ]; then
-      if curl --fail -sS --proto '=https' --max-redirs 0 --max-time 10 --max-filesize 2000000 \
-        -o "$path.tmp" -- "https://wall.int.abe.lc/wall/c/$cover.jpg"; then
+      if curl --fail -sS --proto '=https' --max-redirs 0 --max-time 10 --max-filesize 6000000 \
+        -o "$path.tmp" -- "https://wall.int.abe.lc/wall/h/$cover.jpg"; then
         mv "$path.tmp" "$path"
       else
         rm -f "$path.tmp"
@@ -55,8 +56,8 @@ handle() {
       fi
     fi
   fi
-  # Keep the 50 most recent covers.
-  find "$covers" -name '*.jpg' -printf '%T@ %p\n' | sort -rn | tail -n +51 | cut -d' ' -f2- | xargs -r rm -f
+  # Keep the 20 most recent covers: 1200 px ones weigh ~2 MB and this is RAM (tmpfs).
+  find "$covers" -name '*.jpg' -printf '%T@ %p\n' | sort -rn | tail -n +21 | cut -d' ' -f2- | xargs -r rm -f
   # Tag text is untrusted: jq strips control and bidi characters and caps the length.
   jq -n --argjson m "$match" --arg track "$track" --arg status "$status" --arg cover "$path" '
     def clean: gsub("[\u0000-\u001f\u007f‪-‮⁦-⁩]"; "") | .[0:120];

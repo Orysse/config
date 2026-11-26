@@ -55,7 +55,9 @@ in
         pkgs.adw-gtk3
       ];
 
-      console.colors = palette.ansi;
+      # Colour 0 is the console background: bg0, like niri and the greeter, so the VT seen for
+      # a moment between the greeter and the session does not flash Rosé Pine's overlay blue.
+      console.colors = [ palette.bg0 ] ++ builtins.tail palette.ansi;
 
       environment.sessionVariables = {
         GTK_THEME = gtkThemeName;

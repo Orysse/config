@@ -133,6 +133,38 @@ PanelWindow {
             sheet.ramFrac = used / Math.max(1, total);
         }
     }
+
+    // Wi-Fi network and VPN tunnels (WireGuard, Tailscale), from NetworkManager while open.
+    property string wifi: ""
+    property string vpn: ""
+    Process {
+        id: netInfo
+        command: [NixInfo.nmcli, "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let wifi = "", vpn = [];
+                text.split("\n").forEach(line => {
+                    // -t escapes ":" inside values as "\:".
+                    const f = line.replace(/\\:/g, "\u0001").split(":").map(s => s.replace(/\u0001/g, ":"));
+                    if (f.length < 3 || !f[1].startsWith("connected"))
+                        return;
+                    if (f[0] === "wifi")
+                        wifi = f[2];
+                    else if (f[0] === "wireguard" || f[0] === "tun")
+                        vpn.push(f[2]);
+                });
+                sheet.wifi = wifi;
+                sheet.vpn = vpn.join(" · ");
+            }
+        }
+    }
+    Timer {
+        running: sheet.visible
+        interval: 5000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: netInfo.running = true
+    }
     readonly property var sink: Pipewire.defaultAudioSink
     PwObjectTracker {
         objects: sheet.sink ? [sheet.sink] : []
@@ -400,7 +432,7 @@ PanelWindow {
                 font.capitalization: Font.AllUppercase
             }
         }
-        // Machine state: four small gauges (label, value, a hairline meter).
+        // Machine state: small gauges (label, value, a hairline meter; text-only ones have none).
         Row {
             anchors.right: parent.right
             anchors.rightMargin: 50 * sheet.u
@@ -411,7 +443,9 @@ PanelWindow {
                     ["son", sheet.volLine, sheet.sink && sheet.sink.audio && !sheet.sink.audio.muted ? sheet.sink.audio.volume : 0, false],
                     ["batterie", sheet.bat.ready ? Math.round(sheet.bat.percentage * 100) + " %" : "–", sheet.bat.ready ? sheet.bat.percentage : 0, sheet.batLow],
                     ["cpu", sheet.cpu + " %", sheet.cpu / 100, false],
-                    ["mémoire", sheet.ram, sheet.ramFrac, false]
+                    ["mémoire", sheet.ram, sheet.ramFrac, false],
+                    ["wi-fi", sheet.wifi || "hors ligne", -1, false],
+                    ["vpn", sheet.vpn || "aucun", -1, false]
                 ]
                 Column {
                     id: gauge
@@ -429,12 +463,16 @@ PanelWindow {
                     }
                     PlainText {
                         text: gauge.modelData[1]
+                        // Network names are untrusted text: plain, and capped in width.
+                        width: Math.min(implicitWidth, 180 * sheet.u)
+                        elide: Text.ElideRight
                         color: gauge.tone
                         font.family: sheet.sans
                         font.weight: Font.Medium
                         font.pixelSize: 18 * sheet.u
                     }
                     Rectangle {
+                        visible: gauge.modelData[2] >= 0
                         width: 60 * sheet.u
                         height: 2 * sheet.u
                         color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.16)

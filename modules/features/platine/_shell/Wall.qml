@@ -45,10 +45,6 @@ PanelWindow {
         }
     }
 
-    FontLoader {
-        id: hanken
-        source: "file://" + NixInfo.font
-    }
 
     Item {
         id: poster
@@ -86,36 +82,43 @@ PanelWindow {
             fillMode: Image.Tile
             opacity: 0.06
         }
+        // Title small at the bottom left, artist and year in spaced capitals above it; the
+        // sleeve at the bottom right, its bottom edge on the title's.
         PlainText {
             id: title
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.leftMargin: 64
-            anchors.bottomMargin: 110
+            anchors.bottomMargin: 64
             width: parent.width - 520
             text: root.now.album || ""
-            font.family: hanken.name
+            elide: Text.ElideRight
+            font.family: "Hanken Grotesk"
             font.weight: Font.Black
-            font.pixelSize: 300
-            font.letterSpacing: -12
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: 96
+            font.pixelSize: 72
+            font.letterSpacing: -1.5
             color: "#" + NixInfo.palette.fg
         }
         PlainText {
             anchors.left: title.left
-            anchors.leftMargin: 8
-            anchors.top: title.bottom
-            text: (root.now.artist || "") + (root.now.year ? ", " + root.now.year : "")
-            font.family: hanken.name
-            font.pixelSize: 22
+            anchors.leftMargin: 6
+            anchors.bottom: title.top
+            anchors.bottomMargin: 14
+            width: title.width
+            text: [root.now.artist, root.now.year].filter(x => x).join("  ·  ")
+            elide: Text.ElideRight
+            font.family: "Hanken Grotesk"
+            font.weight: Font.Bold
+            font.pixelSize: 18
+            font.letterSpacing: 4
+            font.capitalization: Font.AllUppercase
             // Body-size text on the wallpaper: fg at 75 % (4.5:1 or better under the ceiling).
             color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.75)
         }
         Image {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 96
+            anchors.margins: 64
             width: 300
             height: 300
             source: root.coverUrl

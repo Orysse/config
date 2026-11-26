@@ -73,6 +73,7 @@ in
           font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Black.ttf";
           grain = "${grain}";
           pkill = "${pkgs.procps}/bin/pkill";
+          nmcli = "${pkgs.networkmanager}/bin/nmcli";
           # Spectrum for the feuille equaliser: 48 bars, 0-100, one frame per line.
           cava = "${pkgs.cava}/bin/cava";
           cavaConf = "${pkgs.writeText "platine-cava.conf" ''
@@ -146,7 +147,10 @@ in
           '';
         in
         pkgs.writeShellScriptBin "platine-greeter" ''
-          exec ${pkgs.niri}/bin/niri -c ${kdl}
+          # The VT shows for a moment between the greeter and the session: wipe the boot logs and
+          # hide the cursor, so it is a plain bg0 (console colour 0). Logs go to the journal.
+          printf '\033c\033[?25l'
+          exec ${pkgs.systemd}/bin/systemd-cat -t platine-greeter ${pkgs.niri}/bin/niri -c ${kdl}
         '';
 
       # Called by niri on volume and brightness keys; the shell draws the indicator.
