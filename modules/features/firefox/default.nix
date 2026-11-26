@@ -11,9 +11,11 @@
         url = "https://addons.mozilla.org/firefox/downloads/file/4717567/vimium_ff-2.4.2.xpi";
         sha256 = "131e2a67580e7ae9125ab19781159e61409fac47b441fc2782aab76396ead196";
       };
-      everforestTheme = pkgs.fetchurl {
-        url = "https://addons.mozilla.org/firefox/downloads/file/4849455/everforest_dark_medium_theme-2.6.xpi";
-        sha256 = "d05a21225ea65c43dc22946e6a1c3b4bbfb4acbe3df9a05acf0531f8ab96dd1b";
+      # No official Rosé Pine theme on AMO; this one is the most used, a static theme (colours
+      # only, no code). Unsigned home-made themes are refused by release Firefox.
+      rosePineTheme = pkgs.fetchurl {
+        url = "https://addons.mozilla.org/firefox/downloads/file/4850384/rose_pine_dark_theme-1.7.xpi";
+        sha256 = "6d82c77a06ead63432f8769576731189d1fbaa504b19745c0973a535c2634a5d";
       };
     in
     {
@@ -32,10 +34,12 @@
               installation_mode = "force_installed";
               install_url = "file://${vimium}";
             };
-            "{0e5c8ff0-b54b-4bd1-b33e-d5e016e066f0}" = {
+            "{84496095-b7ad-496e-bce3-51cca2e43703}" = {
               installation_mode = "force_installed";
-              install_url = "file://${everforestTheme}";
+              install_url = "file://${rosePineTheme}";
             };
+            # The former Everforest theme: removed from existing profiles.
+            "{0e5c8ff0-b54b-4bd1-b33e-d5e016e066f0}".installation_mode = "blocked";
           };
         };
       };

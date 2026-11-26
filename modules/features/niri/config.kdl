@@ -17,7 +17,7 @@ input {
 }
 
 cursor {
-    xcursor-theme "everforest-cursors"
+    xcursor-theme "BreezeX-RosePine-Linux"
     xcursor-size 24
 }
 

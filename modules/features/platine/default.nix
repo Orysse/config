@@ -139,6 +139,7 @@ in
                 backdrop-color "#${palette.bg0}"
             }
             cursor {
+                xcursor-theme "BreezeX-RosePine-Linux"
                 hide-when-typing
             }
             spawn-at-startup "sh" "-c" "${shell}/bin/quickshell; ${pkgs.niri}/bin/niri msg action quit --skip-confirmation"
