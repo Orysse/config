@@ -47,7 +47,7 @@ Item {
         Quickshell.execDetached([NixInfo.nd, "index"]);
         artistsProc.running = true;
         listsProc.running = true;
-        if (source === "recent")
+        if (source === "recent" || source === "all")
             recentProc.running = true;
         match.restart();
     }
@@ -131,7 +131,9 @@ Item {
         id: match
         interval: 30
         onTriggered: {
-            picker.results = Fuzzy.rank(picker.pool, picker.query, 80);
+            // Nothing typed yet on the whole index: the albums played lately rather than the alphabet.
+            const idle = picker.source === "all" && !picker.query.trim() && picker.recent.length > 0;
+            picker.results = idle ? picker.recent : Fuzzy.rank(picker.pool, picker.query, 80);
             picker.sel = 0;
         }
     }

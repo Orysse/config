@@ -13,6 +13,27 @@ Item {
     required property var now
     required property string accent
     property bool calm: false
+    // The lock's player mode: nothing is written to Navidrome (no star).
+    property bool readOnly: false
+    // Changing directory slides the listing in from the side it comes from (l: right, h or -: left).
+    property int lastCol: 0
+    property real slideX: 0
+    property real slideFade: 1
+    onColChanged: {
+        if (calm) {
+            lastCol = col;
+            return;
+        }
+        slideIn.dir = col > lastCol ? 1 : -1;
+        lastCol = col;
+        slideIn.restart();
+    }
+    ParallelAnimation {
+        id: slideIn
+        property int dir: 1
+        NumberAnimation { target: lib; property: "slideX"; from: slideIn.dir * 60 * lib.u; to: 0; duration: 220; easing.type: Easing.OutCubic }
+        NumberAnimation { target: lib; property: "slideFade"; from: 0.15; to: 1; duration: 220; easing.type: Easing.OutCubic }
+    }
 
     readonly property color fg: "#" + NixInfo.palette.fg
     readonly property string sans: "Hanken Grotesk"
@@ -315,6 +336,8 @@ Item {
             nd(["next", song.id]);
     }
     function star() {
+        if (readOnly)
+            return;
         const target = col === 2 ? song : col === 1 ? album : artist;
         if (target)
             nd(["star", target.id]);
@@ -402,6 +425,8 @@ Item {
             id: listView
             x: 110 * lib.u
             y: 150 * lib.u
+            transform: Translate { x: lib.slideX }
+            opacity: lib.slideFade
             width: parent.width * 0.5 - x
             height: parent.height - y - 140 * lib.u
             clip: true
@@ -515,6 +540,8 @@ Item {
         // Preview of the entry under the cursor: an artist's albums, an album's cover and songs.
         Item {
             id: preview
+            transform: Translate { x: lib.slideX * 0.5 }
+            opacity: lib.slideFade
             x: parent.width * 0.55
             y: 100 * lib.u
             width: parent.width * 0.45 - 110 * lib.u

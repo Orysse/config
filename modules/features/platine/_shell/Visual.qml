@@ -5,7 +5,7 @@ import QtQuick.Shapes
 import NixInfo
 
 // The player's visual page (gv): MilkDrop presets ported by hand (Mig 085, Mig 014, Eo.S. + Geiss
-// glowsticks v2 02). All three draw the same "glowsticks": sticks turned through five rotations in
+// glowsticks v2 02, 444). All four draw the same "glowsticks": sticks turned through five rotations in
 // 3D and projected, each frame a zigzag over the last moments. A warp shader pulls the last frame
 // through (feedback), a comp shader turns it into the picture. ← → presets, Escape; the rest is the deck's grammar.
 Item {
@@ -27,7 +27,10 @@ Item {
         { name: "mig 014", warp: "warp_dither", comp: "comp_edge", decay: 1, zoom: 1.1, rot: 0, tint: 1,
             drive: "volume", s3: 3.1, a4: 1.75, f4: 2.3, lift: 0.1 },
         { name: "glowsticks", warp: "warp_drift", comp: "comp_relief", decay: 0.98, zoom: 1.002, rot: 0.004, tint: 1,
-            drive: "time", s3: 3, a4: 0.75, f4: 2, lift: 0 }
+            drive: "time", s3: 3, a4: 0.75, f4: 2, lift: 0 },
+        // 444: the sticks stroboscoped into dashes, the screen a grid of mirrored tiles.
+        { name: "444", warp: "warp_tiles", comp: "comp_444", decay: 1, zoom: 0.9995, rot: 0.1, tint: 0,
+            drive: "treble", s3: 3.1, a4: 1.75, f4: 2.3, lift: 0.1, a1: 1, dash: true }
     ]
     property int preset: 0
     readonly property var p: presets[preset]
@@ -75,6 +78,13 @@ Item {
     property real q1: 0
     property real mtime: 0
     property real t: 0
+    // 444: treble, mids and volume integrated (its tt, mt, vt), a wandering centre, the mids' phase.
+    property real tt: 0
+    property real mt: 0
+    property real vt: 0
+    property point center: Qt.point(0.5, 0.5)
+    readonly property real phase: 3 * mt
+    readonly property var rates: [0.2 + 0.6 * Math.random(), 0.2 + 0.6 * Math.random(), 0.2 + 0.6 * Math.random(), 0.2 + 0.6 * Math.random()]
     function step(dt) {
         const k = dt * 60, now = [], att = [], avg = [];
         for (let i = 0; i < 3; i++) {
@@ -85,7 +95,14 @@ Item {
         viz.avg = avg;
         viz.att = att;
         viz.t += dt;
-        if (p.drive === "bass")
+        if (p.drive === "treble") {
+            viz.tt += dt * now[2];
+            viz.mt += dt * now[1];
+            viz.vt += dt * (now[0] + now[1] + now[2]) / 3;
+            viz.q1 = 1.4 * viz.tt;
+            const ti = 2 * viz.vt, r = viz.rates;
+            viz.center = Qt.point(0.3 + 0.1 * Math.sin(ti * r[0]) + 0.1 * Math.cos(ti * r[1]), 0.5 + 0.2 * Math.sin(ti * r[2]) + 0.1 * Math.cos(ti * r[3]));
+        } else if (p.drive === "bass")
             viz.q1 += k * (0.01 * (now[0] + att[0]) + 0.001 * Math.pow(now[0] + 1, 3));
         else if (p.drive === "volume") {
             const vol = (att[0] + att[1] + att[2]) / 3;
@@ -102,12 +119,14 @@ Item {
         for (let wave = 0; wave < 2; wave++) {
             const sign = wave ? -1 : 1, lift = wave ? p.lift : 0;
             for (let c = 0; c < chunks; c++) {
-                const pts = [];
+                // segs: the polylines drawn; 444 breaks them where its strobe is off (dashes).
+                const segs = [];
+                let pts = [];
                 for (let i = c * m; i <= Math.min(n - 1, (c + 1) * m); i++) {
                     // The originals' point equations, with their no-op first rotation left out.
                     const s = i / (n - 1), tm = q1 - 0.2 * s, flip = i % 2 === 0 ? 1 : 0;
                     const yq0 = sign * (0.1 * flip + 0.2 * (0.5 * Math.sin(tm) + 0.5) + lift);
-                    let a = 8 * tm;
+                    let a = 8 * tm + (p.a1 || 0);
                     let xp = yq0 * Math.cos(a), yp = -yq0 * Math.sin(a), zp = -0.3;
                     a = 3.14 + 1.5 * Math.sin(2 * tm - 0.5);
                     let xq = xp, yq = yp * Math.sin(a) + zp * Math.cos(a), zq = yp * Math.cos(a) - zp * Math.sin(a);
@@ -122,17 +141,27 @@ Item {
                     a = 0.5 * Math.cos(tm) - 0.5;
                     yp = yq * Math.cos(a) - zq * Math.sin(a);
                     zp = yq * Math.sin(a) + zq * Math.cos(a) + 2;
+                    if (p.dash && Math.sin(256 * tm) <= 0) {
+                        if (pts.length > 1)
+                            segs.push(pts);
+                        pts = [];
+                        continue;
+                    }
                     pts.push(Qt.point((xq / zp + 0.5) * w, (0.5 - 1.3 * yp / zp) * h));
                 }
+                if (pts.length > 1)
+                    segs.push(pts);
                 const s = (c + 0.5) / chunks;
                 let col;
-                if (p.drive === "bass")        // between two slow colour cycles, older brighter
+                if (p.drive === "treble")      // bright, on the second colour cycle
+                    col = Qt.rgba(Math.min(1, c2[0] * 1.5), Math.min(1, c2[1] * 1.5), Math.min(1, c2[2] * 1.5), 0.75 * s);
+                else if (p.drive === "bass")   // between two slow colour cycles, older brighter
                     col = Qt.rgba((c1[0] + c2[0]) / 2, (c1[1] + c2[1]) / 2, Math.min(1, (c1[2] + c2[2]) / 2 + 0.3 * (1 - s) * (1 - s)), s * s);
                 else if (p.drive === "volume") // only one channel survives the warp
                     col = Qt.rgba(1, 1, 1, 1 - s);
                 else                           // the relief reads the red channel
                     col = Qt.rgba(0.25, 0, Math.min(1, 0.7 + 0.3 * (1 - s) * (1 - s)), 0.5 * (1 - s));
-                out.push({ pts, col });
+                out.push({ segs, col });
             }
         }
         return out;
@@ -227,8 +256,8 @@ Item {
                             strokeWidth: 2
                             fillColor: "transparent"
                             joinStyle: ShapePath.RoundJoin
-                            PathPolyline {
-                                path: viz.paths[index] ? viz.paths[index].pts : []
+                            PathMultiline {
+                                paths: viz.paths[index] ? viz.paths[index].segs : []
                             }
                         }
                     }
@@ -249,6 +278,7 @@ Item {
                 property real decay: viz.p.decay
                 property real zoom: viz.p.zoom
                 property real rot: viz.p.rot
+                property point center: viz.center
                 property point texel: Qt.point(1 / Math.max(1, width), 1 / Math.max(1, height))
                 fragmentShader: viz.shader(viz.p.warp)
             }
@@ -266,6 +296,7 @@ Item {
                 property color accent: viz.accent
                 property real tint: viz.p.tint
                 property point texel: feedback.texel
+                property real phase: viz.phase
                 fragmentShader: viz.shader(viz.p.comp)
             }
         }

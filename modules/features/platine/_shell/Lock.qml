@@ -281,6 +281,7 @@ Item {
                 }
                 sourceComponent: PlayerDeck {
                     now: root.now
+                    readOnly: true
                     accent: root.accent
                     veil: root.veil
                     calm: root.calm

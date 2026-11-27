@@ -20,6 +20,23 @@ Item {
     property bool autodj: false
     property string page: ""
     signal toggleAutodj
+    // The lock's player mode: nothing is written to Navidrome or the autodj (no star,
+    // playlist, autodj); the statusline says so for a moment.
+    property bool readOnly: false
+    property string notice: ""
+    function write(f) {
+        return a => {
+            if (!readOnly)
+                return f(a);
+            notice = "verrouillé : lecture seule";
+            noticeOff.restart();
+        };
+    }
+    Timer {
+        id: noticeOff
+        interval: 2500
+        onTriggered: deck.notice = ""
+    }
 
     readonly property real u: height / 1200
     function dim(a) {
@@ -174,8 +191,8 @@ Item {
         { seq: " lg", desc: "titres", run: () => openPicker("songs") },
         { seq: " sk", desc: "raccourcis", run: () => openPicker("keys") },
         { seq: " q", desc: "la file", run: () => { page = "playing"; music.toggleQueue(); } },
-        { seq: " a", desc: "autodj oui / non", run: () => toggleAutodj() },
-        { seq: " pl", desc: "ajouter à une playlist", run: () => { page = "playing"; music.openLists(); } },
+        { seq: " a", desc: "autodj oui / non", run: write(() => toggleAutodj()) },
+        { seq: " pl", desc: "ajouter à une playlist", run: write(() => { page = "playing"; music.openLists(); }) },
         { seq: "gg", desc: "début de la liste", run: () => pageItem && pageItem.goTop && pageItem.goTop() },
         { seq: "ga", desc: "accueil", run: () => page = "home" },
         { seq: "gb", desc: "bibliothèque", run: () => page = "library" },
@@ -188,7 +205,7 @@ Item {
         { seq: "[", desc: "morceau précédent", direct: true, run: () => { const p = player(); if (p && p.canGoPrevious) p.previous(); } },
         { seq: ">", desc: "avancer de 10 s", direct: true, run: () => seekBy(10) },
         { seq: "<", desc: "reculer de 10 s", direct: true, run: () => seekBy(-10) },
-        { seq: "*", desc: "favori", direct: true, run: () => page === "library" ? library.star() : music.toggleStar() },
+        { seq: "*", desc: "favori", direct: true, run: write(() => page === "library" ? library.star() : music.toggleStar()) },
         { seq: "q", desc: "fermer", direct: true, run: () => page = "" },
         { seq: "^O", desc: "buffer précédent (jumplist)", direct: true, run: () => jumpBy(-1) },
         { seq: "^I", desc: "buffer suivant (jumplist)", direct: true, run: () => jumpBy(1) },
@@ -308,9 +325,9 @@ Item {
         { name: "play", desc: "jouer <recherche>", run: a => picker.runQuery(a, "play") },
         { name: "add", desc: "ajouter <recherche> à la file", run: a => picker.runQuery(a, "add") },
         { name: "next", desc: "jouer <recherche> ensuite", run: a => picker.runQuery(a, "next") },
-        { name: "autodj", desc: "autodj [on|off]", run: a => a === "on" || a === "off" ? nd(["autodj", a]) : toggleAutodj() },
-        { name: "fav", desc: "favori sur le morceau en cours", run: a => music.toggleStar() },
-        { name: "pl", desc: "ajouter le morceau à <playlist> (créée si absente)", run: a => a ? addToList(a) : (page = "playing", music.openLists()) },
+        { name: "autodj", desc: "autodj [on|off]", run: write(a => a === "on" || a === "off" ? nd(["autodj", a]) : toggleAutodj()) },
+        { name: "fav", desc: "favori sur le morceau en cours", run: write(a => music.toggleStar()) },
+        { name: "pl", desc: "ajouter le morceau à <playlist> (créée si absente)", run: write(a => a ? addToList(a) : (page = "playing", music.openLists())) },
         { name: "clear", desc: "vider la file après le morceau en cours", run: a => music.clearAfter() },
         { name: "vis", desc: "visuel <preset>", run: a => { page = "visual"; visual.pick(a); } },
         { name: "ls", desc: "buffers", run: a => openPicker("buffers") },
@@ -486,6 +503,7 @@ Item {
     Library {
         id: library
         anchors.fill: parent
+        readOnly: deck.readOnly
         now: deck.now
         accent: deck.accent
         calm: deck.calm
@@ -666,6 +684,8 @@ Item {
             text: {
                 if (cmdline.active)
                     return ":" + cmdline.text + "▏";
+                if (deck.notice)
+                    return deck.notice;
                 const where = deck.page === "library" ? (library.path || deck.labels.library) : (deck.labels[deck.page] || "");
                 const st = deck.pageItem ? deck.pageItem.status : "";
                 return [where, st].filter(x => x).join("   ") + (prefix.pending ? "      " + deck.label(prefix.seq) : "") + (deck.page === "playing" && music.pendingOp ? "      " + music.pendingOp : "");
