@@ -98,6 +98,7 @@ ShellRoot {
         calm: shell.calm
     }
     Session {
+        id: session
         screen: Quickshell.screens[0]
         now: shell.now
         accent: shell.accent
@@ -231,11 +232,30 @@ ShellRoot {
         }
     }
     Launcher {
+        id: launcher
         stiffness: shell.sheetStiffness
         screen: Quickshell.screens[0]
         now: shell.now
         accent: shell.accent
         calm: shell.calm
+    }
+    // Super+Space: the shell's leader, letters after the nvim habits (f find, c clipboard…).
+    Leader {
+        screen: Quickshell.screens[0]
+        accent: shell.accent
+        calm: shell.calm
+        entries: [
+            { key: "f", desc: "lancer", run: () => launcher.open("apps") },
+            { key: "m", desc: "chercher la musique", run: () => shell.playerPage = "search" },
+            { key: "p", desc: "lecteur", run: () => shell.playerPage = playerDeck.lastPage },
+            { key: "c", desc: "presse-papiers", run: () => launcher.open("clip") },
+            { key: "n", desc: "nommer l'espace", run: () => launcher.open("name") },
+            { key: "b", desc: "feuille", run: () => feuille.shown = !feuille.shown },
+            { key: "l", desc: "verrouiller", run: () => { lockItem.playerMode = false; lockItem.lockNow(); } },
+            { key: "L", desc: "verrouiller sur le lecteur", run: () => { lockItem.playerMode = true; lockItem.typing = false; lockItem.lockNow(); } },
+            { key: "s", desc: "session", run: () => session.shown = true },
+            { key: "z", desc: "mode calme", run: () => shell.setCalm(!shell.calm) }
+        ]
     }
     Capture {
         id: captureCard

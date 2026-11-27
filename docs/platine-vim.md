@@ -202,7 +202,7 @@ Les pochettes, le fond flou et le grain restent : c'est la passe eye candy qui l
 
 ## 11. Découpage
 
-État au 2026-11-27 : étapes 1 à 3 faites, sauf flash (`s`/`S`) et `/ n N` hors bibliothèque ; la bibliothèque est devenue une arborescence façon oil (`/`, `/artiste`, `/artiste/album`), un buffer par dossier. `:shuffle` et `u` sur des modifications faites hors du lecteur ne sont pas couverts.
+État au 2026-11-27 : étapes 1 à 4 faites (le lanceur et le presse-papiers gardent leur propre fenêtre), sauf flash (`s`/`S`) et `/ n N` hors bibliothèque ; la bibliothèque est devenue une arborescence façon oil (`/`, `/artiste`, `/artiste/album`), un buffer par dossier. `:shuffle` et `u` sur des modifications faites hors du lecteur ne sont pas couverts.
 
 1. **Picker et index** : composant picker, `songs.json`, sources musique, `<leader>ff fg fb lg`, Ctrl+P. Remplace la page `?`.
 2. **Grammaire normale et front** : bufferline, statusline, numéros relatifs, leader et which-key, compteurs, `g…`, `-`, jumplist et buffers, `/ n N`, flash, nouvelles touches de lecture. Retrait des lignes d'aide.
