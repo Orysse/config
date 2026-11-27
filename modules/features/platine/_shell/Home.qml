@@ -1,13 +1,12 @@
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import QtQuick
 import NixInfo
 
-// The player's home (Super+M): rows of albums by their sleeves. Recently played, recently added,
+// The player's home (Super+P): rows of albums by their sleeves. Recently played, recently added,
 // most played, at random, starred. j/k rows, h/l along a row, Enter play, a add to the queue,
 // o open in the library; Tab / 1 2 3 the other pages, Escape close.
-PanelWindow {
+Item {
     id: home
     required property var now
     required property string accent
@@ -23,17 +22,6 @@ PanelWindow {
         return Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, a);
     }
 
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "platine-home"
-    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    exclusionMode: ExclusionMode.Ignore
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-    color: "transparent"
     visible: shown || page.opacity > 0
     onShownChanged: if (shown) {
         keys.forceActiveFocus();
@@ -81,6 +69,16 @@ PanelWindow {
     readonly property var album: (rows[row] || [])[col[row]] ?? null
     // Playlists play through their own command; the other rows are albums.
     readonly property string verb: kinds[row][0] === "playlists" ? "playlist" : "album"
+    // For the deck: gg, and the statusline.
+    // Counts (3j): rows.
+    function step(n) {
+        row = Math.max(0, Math.min(kinds.length - 1, row + n));
+    }
+    function goTop() {
+        row = 0;
+        setCol(0);
+    }
+    readonly property string status: kinds[row][1] + "  " + (col[row] + 1) + "/" + (rows[row] || []).length
     function setCol(i) {
         const c = col.slice();
         c[row] = Math.max(0, Math.min((rows[row] || []).length - 1, i));
@@ -108,14 +106,6 @@ PanelWindow {
                     home.navigate("");
                 else if (k === Qt.Key_Question)
                     home.navigate("search");
-                else if (k === Qt.Key_Tab)
-                    home.navigate("library");
-                else if (k === Qt.Key_Backtab)
-                    home.navigate("playing");
-                else if (k === Qt.Key_2)
-                    home.navigate("library");
-                else if (k === Qt.Key_3)
-                    home.navigate("playing");
                 else if (k === Qt.Key_J || k === Qt.Key_Down)
                     home.row = Math.min(home.kinds.length - 1, home.row + 1);
                 else if (k === Qt.Key_K || k === Qt.Key_Up)
@@ -124,8 +114,8 @@ PanelWindow {
                     home.setCol(home.col[home.row] + 1);
                 else if (k === Qt.Key_H || k === Qt.Key_Left)
                     home.setCol(home.col[home.row] - 1);
-                else if (k === Qt.Key_G)
-                    home.setCol(shift ? 999 : 0);
+                else if (k === Qt.Key_G && shift)
+                    home.setCol(999);
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && home.album) {
                     // Play it and show it: staying on the home gave no sign anything happened.
                     home.nd([home.verb, home.album.id]);
@@ -150,22 +140,6 @@ PanelWindow {
             veilAlpha: 0.7
         }
 
-        PlayerNav {
-            anchors.right: parent.right
-            anchors.rightMargin: 110 * home.u
-            y: 56 * home.u
-            u: home.u
-            current: "home"
-        }
-        PlainText {
-            x: 110 * home.u
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 60 * home.u
-            text: "j k  rangée  ·  h l  album  ·  entrée  jouer  ·  a  ajouter  ·  o  ouvrir  ·  r  rafraîchir  ·  ?  chercher  ·  tab  pages  ·  échap"
-            color: home.dim(0.35)
-            font.family: "IBM Plex Mono"
-            font.pixelSize: 15 * home.u
-        }
 
         // The rows, the current one kept in view.
         ListView {

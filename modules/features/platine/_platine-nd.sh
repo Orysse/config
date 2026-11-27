@@ -28,13 +28,15 @@ q_entries() {
     album: ((.album // "") | clean), duration: (.duration // 0)})'
 }
 
-# loadfile for one song: mode is "replace", "append", "append-play" or "insert-next".
+# loadfile for one song: mode is "replace", "append", "append-play", "insert-next", or
+# "insert-at" with the index as third argument.
 load_song() {
-  local id=$1 mode=$2 auth
+  local id=$1 mode=$2 at=${3:-} auth
   valid_id "$id" || return 1
   auth=$(subsonic_auth) || return 1
   printf '%s/rest/stream?id=%s&%s' "$nd" "$id" "$auth" |
-    jq -Rc --arg mode "$mode" '["loadfile", ., $mode]' | mpv_send >/dev/null
+    jq -Rc --arg mode "$mode" --arg at "$at" \
+      '["loadfile", ., $mode] + (if $at == "" then [] else [$at | tonumber] end)' | mpv_send >/dev/null
 }
 
 # Subsonic song objects for these ids (one getSong each), as a JSON array.
@@ -73,30 +75,61 @@ case $cmd in
   add) songs_json "$@" | enqueue add ;;
   album)
     valid_id "${1:-}" || exit 1
-    subsonic getAlbum "id=$1" | jq -c '.["subsonic-response"].album.song // []' |
-      enqueue "$([ "${2:-}" = add ] && echo add || echo replace)"
+    songs=$(subsonic getAlbum "id=$1" | jq -c '.["subsonic-response"].album.song // []')
+    case ${2:-} in
+      add) enqueue add <<<"$songs" ;;
+      # Right after the current song (picker: Alt+Enter).
+      next) mapfile -t ids < <(jq -r '.[].id' <<<"$songs"); "$0" next "${ids[@]}" ;;
+      *) enqueue replace <<<"$songs" ;;
+    esac
+    # From a given song id (picker: Enter on a song).
+    if [ "${2:-}" = at ] && valid_id "${3:-}"; then
+      i=$(jq --arg id "$3" 'map(.id) | index($id) // empty' <<<"$songs")
+      [ -n "$i" ] && jq -nc --argjson i "$i" '["playlist-play-index", $i]' | mpv_send >/dev/null
+    fi
     # From a given song of the album (library: Enter on a song).
     if [ "${2:-}" = from ] && valid_index "${3:-}"; then
       jq -nc --argjson i "$3" '["playlist-play-index", $i]' | mpv_send >/dev/null
     fi
     ;;
-  # Right after the current song.
+  # Right after the current song, in the given order.
   next)
-    valid_id "${1:-}" || exit 1
+    [ $# -gt 0 ] || exit 1
+    for id in "$@"; do valid_id "$id" || exit 1; done
     pos=$(mpv_get playlist-pos)
-    valid_index "$pos" || { songs_json "$1" | enqueue add; exit; }
-    load_song "$1" insert-next
-    jq -c --argjson at "$((pos + 1))" --argjson add "$(songs_json "$1" | q_entries)" \
+    valid_index "$pos" || { songs_json "$@" | enqueue add; exit; }
+    # insert-next puts each before the previous insert: go through them backwards.
+    for ((i = $#; i >= 1; i--)); do load_song "${!i}" insert-next; done
+    jq -c --argjson at "$((pos + 1))" --argjson add "$(songs_json "$@" | q_entries)" \
       '.[:$at] + $add + .[$at:]' <(q_read) | q_write
     ;;
   jump)
     valid_index "${1:-}" || exit 1
     jq -nc --argjson i "$1" '["playlist-play-index", $i]' | mpv_send >/dev/null
     ;;
+  # Remove entries by index, in any order: the highest first, so the others keep their place.
   remove)
+    [ $# -gt 0 ] || exit 1
+    for i in "$@"; do valid_index "$i" || exit 1; done
+    while read -r i; do
+      jq -nc --argjson i "$i" '["playlist-remove", $i]' | mpv_send >/dev/null
+      jq -c --argjson i "$i" 'del(.[$i])' <(q_read) | q_write
+    done < <(printf '%s\n' "$@" | sort -rn | uniq)
+    ;;
+  # Insert songs before index i, in order (the queue edited like text: p, P, undo).
+  insert)
     valid_index "${1:-}" || exit 1
-    jq -nc --argjson i "$1" '["playlist-remove", $i]' | mpv_send >/dev/null
-    jq -c --argjson i "$1" 'del(.[$i])' <(q_read) | q_write
+    at=$1
+    shift
+    [ $# -gt 0 ] || exit 1
+    for id in "$@"; do valid_id "$id" || exit 1; done
+    k=0
+    for id in "$@"; do
+      load_song "$id" insert-at "$((at + k))"
+      k=$((k + 1))
+    done
+    jq -c --argjson at "$at" --argjson add "$(songs_json "$@" | q_entries)" \
+      '.[:$at] + $add + .[$at:]' <(q_read) | q_write
     ;;
   # Move entry i one step up or down (u or d).
   move)
@@ -113,6 +146,28 @@ case $cmd in
     jq -c --argjson i "$i" --argjson j "$to" '.[$i] as $e | del(.[$i]) | .[:$j] + [$e] + .[$j:]' <(q_read) | q_write
     ;;
   # Library reads for the shell: cleaned JSON on stdout, no URL, no token.
+  # Every song, for the picker: $dir/songs.json, rebuilt at most hourly (pages of 500).
+  index)
+    cache=$dir/songs.json
+    if [ -s "$cache" ] && [ -z "$(find "$cache" -mmin +60)" ]; then
+      exit 0
+    fi
+    exec 9>"$dir/index.lock"
+    flock -n 9 || exit 0
+    parts=$cache.parts offset=0
+    : >"$parts"
+    while :; do
+      page=$(subsonic search3 "query=&artistCount=0&albumCount=0&songCount=500&songOffset=$offset") || { rm -f "$parts"; exit 1; }
+      jq -c '.["subsonic-response"].searchResult3.song // []' <<<"$page" >>"$parts"
+      n=$(jq '.["subsonic-response"].searchResult3.song // [] | length' <<<"$page")
+      [ "$n" -eq 500 ] && [ "$offset" -lt 200000 ] || break
+      offset=$((offset + 500))
+    done
+    jq -sc "$clean"' add | map({id, name: ((.title // "") | clean), artist: ((.artist // "") | clean),
+      artistId: (.artistId // ""), album: ((.album // "") | clean), albumId: (.albumId // ""), duration: (.duration // 0)})' \
+      "$parts" >"$cache.tmp" && mv "$cache.tmp" "$cache"
+    rm -f "$parts"
+    ;;
   artists)
     # Cached an hour: a large collection's index is one big answer.
     cache=$dir/artists.json

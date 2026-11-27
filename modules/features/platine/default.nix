@@ -85,6 +85,13 @@ in
     { pkgs, self', ... }:
     let
       # Fixed-seed noise tile, read by Qt as a plain PGM: breaks banding in the blurred cover.
+      # The visual page's shaders, compiled for Qt's RHI (qsb, from qtshadertools: build time only).
+      shaders = pkgs.runCommand "platine-shaders" { nativeBuildInputs = [ pkgs.qt6.qtshadertools ]; } ''
+        mkdir $out
+        for f in ${./_shell/shaders}/*.frag; do
+          qsb --glsl "100es,120,150" --hlsl 50 --msl 12 -o $out/$(basename $f).qsb $f
+        done
+      '';
       grain = pkgs.runCommand "platine-grain.pgm" { } ''
         LC_ALL=C ${pkgs.gawk}/bin/awk 'BEGIN { srand(42); print "P2\n256 256\n255";
           for (i = 0; i < 65536; i++) print int(rand() * 256) }' > $out
@@ -102,6 +109,7 @@ in
           runtime = "/run/user/1000/platine";
           font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Black.ttf";
           grain = "${grain}";
+          shaders = "${shaders}";
           pkill = "${pkgs.procps}/bin/pkill";
           nmcli = "${pkgs.networkmanager}/bin/nmcli";
           niri = "${pkgs.niri}/bin/niri";
@@ -321,6 +329,7 @@ in
           ''
             node ${./_test-accent.mjs} ${./_shell/Accent.js}
             node ${./_test-launch.mjs} ${./_shell/Launch.js}
+            node ${./_test-fuzzy.mjs} ${./_shell/Fuzzy.js}
             node ${./_test-eq.mjs} ${./_shell/Eq.js}
             node ${./_test-curves.mjs} ${./_shell/Curves.js}
             bash ${./_test-pinentry.sh} ${./_pinentry.sh}

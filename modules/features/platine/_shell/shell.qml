@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import QtQuick
 import NixInfo
 import "NiriState.js" as NiriState
@@ -185,13 +186,9 @@ ShellRoot {
     function toggleAutodj() {
         Quickshell.execDetached([NixInfo.nd, "autodj", "toggle"]);
     }
-    // The player: three pages and the search (?), one open at a time (Super+M home, Super+P listening).
-    // quickshell ipc call player open <home|library|playing|search>   (the open page again closes it)
-    property string playerPage: ""
-    // The page the search goes back to.
-    property string lastPage: "home"
-    onPlayerPageChanged: if (playerPage !== "" && playerPage !== "search")
-        lastPage = playerPage
+    // The player: three pages and the search (?), one open at a time (Super+P; Tab on the lock shows it there).
+    // quickshell ipc call player open <home|library|playing|search|visual>   (the open page again closes it)
+    property alias playerPage: playerDeck.page
     // Entering and leaving it laps the screen like a workspace jump (down in, up out).
     signal playerLap(bool goingDown)
     property bool playerOpen: playerPage !== ""
@@ -199,7 +196,7 @@ ShellRoot {
     IpcHandler {
         target: "player"
         function open(page: string): void {
-            if (["home", "library", "playing", "search"].indexOf(page) < 0)
+            if (["home", "library", "playing", "search", "visual"].indexOf(page) < 0)
                 return;
             shell.playerPage = shell.playerPage === page ? "" : page;
         }
@@ -208,50 +205,30 @@ ShellRoot {
             shell.playerPage = "";
         }
     }
-    Home {
+    PanelWindow {
         screen: Quickshell.screens[0]
-        now: shell.now
-        accent: shell.accent
-        calm: shell.calm
-        shown: shell.playerPage === "home"
-        onNavigate: page => shell.playerPage = page
-        onOpenAlbum: album => {
-            library.openAlbum(album);
-            shell.playerPage = "library";
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "platine-player"
+        WlrLayershell.keyboardFocus: shell.playerPage !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        exclusionMode: ExclusionMode.Ignore
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
         }
-    }
-    Search {
-        screen: Quickshell.screens[0]
-        now: shell.now
-        accent: shell.accent
-        calm: shell.calm
-        shown: shell.playerPage === "search"
-        back: shell.lastPage
-        onNavigate: page => shell.playerPage = page
-        onOpenTarget: target => {
-            library.openTarget(target);
-            shell.playerPage = "library";
+        color: "transparent"
+        visible: shell.playerPage !== "" || playerDeck.showing
+        PlayerDeck {
+            id: playerDeck
+            anchors.fill: parent
+            now: shell.now
+            accent: shell.accent
+            veil: shell.veil
+            calm: shell.calm
+            autodj: shell.autodj
+            onToggleAutodj: shell.toggleAutodj()
         }
-    }
-    Library {
-        id: library
-        screen: Quickshell.screens[0]
-        now: shell.now
-        accent: shell.accent
-        calm: shell.calm
-        shown: shell.playerPage === "library"
-        onNavigate: page => shell.playerPage = page
-    }
-    MusicMode {
-        screen: Quickshell.screens[0]
-        now: shell.now
-        accent: shell.accent
-        veil: shell.veil
-        calm: shell.calm
-        shown: shell.playerPage === "playing"
-        autodj: shell.autodj
-        onToggleAutodj: shell.toggleAutodj()
-        onNavigate: page => shell.playerPage = page
     }
     Launcher {
         stiffness: shell.sheetStiffness

@@ -9,7 +9,7 @@ mkdir -p "$covers"
 # AutoDJ off until switched on (platine-nd autodj); the file exists for the shell to watch.
 [ -e "$dir/autodj" ] || echo off >"$dir/autodj"
 
-# Album list for the launcher (Super+M), at most hourly: pages of 500.
+# Album list for the launcher (Super+P), at most hourly: pages of 500.
 refresh_albums() {
   local offset=0 page n parts=$albums.parts
   if [ -s "$albums" ] && [ -z "$(find "$albums" -mmin +60)" ]; then
@@ -28,7 +28,7 @@ refresh_albums() {
     [ "$n" -eq 500 ] && [ "$offset" -lt 20000 ] || break
     offset=$((offset + 500))
   done
-  jq -sc "$clean"' add | map({id, name: (.name | clean), artist: ((.artist // "") | clean), year})' \
+  jq -sc "$clean"' add | map({id, name: (.name | clean), artist: ((.artist // "") | clean), artistId: (.artistId // ""), year})' \
     "$parts" >"$albums.tmp" && mv "$albums.tmp" "$albums"
   rm -f "$parts"
 }

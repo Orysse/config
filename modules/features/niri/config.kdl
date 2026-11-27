@@ -116,9 +116,8 @@ binds {
     // Menus
     Mod+Shift+P hotkey-overlay-title="Nommer l'espace" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "name"; }
     Mod+V hotkey-overlay-title="Presse-papiers" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "clip"; }
-    Mod+M hotkey-overlay-title="Lecteur" { spawn "@quickshell@" "ipc" "call" "player" "open" "home"; }
     Mod+B hotkey-overlay-title="Feuille" { spawn "@quickshell@" "ipc" "call" "feuille" "toggle"; }
-    Mod+P hotkey-overlay-title="Écoute" { spawn "@quickshell@" "ipc" "call" "player" "open" "playing"; }
+    Mod+P hotkey-overlay-title="Lecteur" { spawn "@quickshell@" "ipc" "call" "player" "open" "home"; }
     Mod+Shift+B hotkey-overlay-title="Mode calme" { spawn "@quickshell@" "ipc" "call" "calm" "toggle"; }
 
     // Navigation

@@ -152,9 +152,21 @@ Item {
         }
     }
 
+    // Locked on the player (Tab on the lock): the lock shows the whole player (pages, picker,
+    // command line) and nothing else is reachable. Escape from a page asks for the password,
+    // Escape there goes back to the player. The fingerprint works throughout.
+    property bool playerMode: false
+    property bool typing: false
+    onLockedChanged: if (!locked) {
+        playerMode = false;
+        typing = false;
+    }
+
     IpcHandler {
         target: "lock"
         function lock(): void {
+            if (!root.locked)
+                root.playerMode = false;
             root.lockNow();
         }
     }
@@ -207,10 +219,12 @@ Item {
     WlSessionLock {
         id: lock
         WlSessionLockSurface {
+            id: surface
             color: "#" + NixInfo.palette.bg0
 
             LockLayout {
                 id: layout
+                visible: !deckLoader.item || root.typing
                 calm: root.calm
                 cover: root.now.cover ? "file://" + root.now.cover : ""
                 album: root.now.album || ""
@@ -243,13 +257,60 @@ Item {
                     }
                 }
             }
+            // Player mode: the whole player, on the main screen, until Escape asks for the password.
+            // A fresh deck each lock; it starts on the listening page.
+            Loader {
+                id: deckLoader
+                anchors.fill: parent
+                active: root.playerMode && surface.screen === Quickshell.screens[0]
+                visible: !root.typing
+                sourceComponent: PlayerDeck {
+                    now: root.now
+                    accent: root.accent
+                    veil: root.veil
+                    calm: root.calm
+                    Component.onCompleted: page = "playing"
+                    onPageChanged: if (page === "")
+                        root.typing = true
+                }
+            }
+            Connections {
+                target: root
+                function onTypingChanged() {
+                    if (root.typing)
+                        field.forceActiveFocus();
+                    else if (deckLoader.item)
+                        deckLoader.item.page = deckLoader.item.lastPage;
+                }
+            }
+            PlainText {
+                visible: root.playerMode && root.typing
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 40
+                text: "mot de passe  ·  échap  retour au lecteur"
+                color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.35)
+                font.family: "IBM Plex Mono"
+                font.pixelSize: 14
+            }
             Secret {
                 id: field
                 width: 1
                 height: 1
                 opacity: 0
                 focus: true
-                enabled: !root.busy
+                // In player mode the field takes nothing until Escape left the player.
+                enabled: !root.busy && (!root.playerMode || root.typing)
+                Keys.onEscapePressed: if (root.playerMode) {
+                    text = "";
+                    root.typing = false;
+                }
+                // Tab: from the plain lock to the player, or back to it from the password.
+                Keys.onTabPressed: {
+                    text = "";
+                    root.typing = false;
+                    root.playerMode = true;
+                }
                 onTextChanged: if (text !== "") root.status = ""
                 onAccepted: {
                     if (text === "")
@@ -261,7 +322,8 @@ Item {
                     password.start();
                 }
             }
-            Component.onCompleted: field.forceActiveFocus()
+            Component.onCompleted: if (!deckLoader.item)
+                field.forceActiveFocus()
         }
     }
 }

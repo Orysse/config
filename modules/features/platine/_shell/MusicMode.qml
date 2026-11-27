@@ -1,6 +1,5 @@
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import QtQuick
 import QtQuick.Effects
@@ -8,11 +7,11 @@ import NixInfo
 import "Player.js" as Player
 import "Curves.js" as Curves
 
-// Music mode (Super+P): the playing album as a reader. Cover and liner notes on the left,
+// Music mode (the listening page, ge in the player): the playing album as a reader. Cover and liner notes on the left,
 // synced lyrics on the right (from Navidrome, written by the follower to lyrics.json), both
 // stereo channels at the bottom, which are also the seek bar. While open it takes the keyboard:
-// Space, arrows (10 s), N/P, Escape. Clicking a lyric line or the channels seeks there.
-PanelWindow {
+// arrows (10 s), Escape; the rest is the deck's grammar. Clicking a lyric line or the channels seeks there.
+Item {
     id: mode
     required property var now
     required property string accent
@@ -32,17 +31,6 @@ PanelWindow {
     readonly property real u: height / 1200
     readonly property int nBars: 96
 
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "platine-music"
-    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    exclusionMode: ExclusionMode.Ignore
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-    color: "transparent"
     visible: shown || page.opacity > 0 || pull > 0
 
     // Opening, three gestures in a row: the house lights go down (the page fades in, out of
@@ -99,9 +87,19 @@ PanelWindow {
     }
 
     // Lyrics and file details, written by the follower for the current track.
-    // The queue, from platine-nd's mirror (no URLs): Q switches the right column between the
-    // lyrics and the queue. In the queue: j/k choose, Enter plays, x removes, J/K move, g/G ends.
+    // The queue, from platine-nd's mirror (no URLs): ␣q switches the right column between the
+    // lyrics and the queue, edited below like text.
     property bool showQueue: false
+    // For the deck (␣q) and the statusline.
+    function goTop() {
+        if (showQueue)
+            queueSel = 0;
+    }
+    function toggleQueue() {
+        showLists = false;
+        showQueue = !showQueue;
+    }
+    readonly property string status: showLists ? "playlists" : (showQueue ? "file  " + (queueSel + 1) + "/" + queue.length : "paroles")
     property var queue: []
     property int queueSel: 0
     readonly property int queueCurrent: queue.findIndex(e => e.id === now.song_id)
@@ -122,32 +120,145 @@ PanelWindow {
     function nd(args) {
         Quickshell.execDetached([NixInfo.nd].concat(args));
     }
+    // The queue edited like text: dd or x remove (into the register), yy yank, p/P paste after or
+    // before, V selects lines (then d, x or y), Alt+J/K move, u undo, Ctrl+R redo, Enter plays.
+    // Each edit keeps its inverse (insert for remove, remove for insert, the opposite move), so
+    // undo never reloads the queue: only removing the song that plays stops it.
+    property var register: []
+    property int visualFrom: -1
+    property string pendingOp: ""
+    property var undos: []
+    property var redos: []
+    property var edits: []
+    function edit(list) {
+        edits = edits.concat(list);
+        if (!editor.running)
+            nextEdit();
+    }
+    function nextEdit() {
+        if (edits.length === 0)
+            return;
+        editor.command = [NixInfo.nd].concat(edits[0]);
+        edits = edits.slice(1);
+        editor.running = true;
+    }
+    Process {
+        id: editor
+        onExited: mode.nextEdit()
+    }
+    function apply(op) {
+        edit(op.redo);
+        undos = undos.concat([op]).slice(-50);
+        redos = [];
+    }
+    function undo() {
+        const op = undos[undos.length - 1];
+        if (!op)
+            return;
+        undos = undos.slice(0, -1);
+        redos = redos.concat([op]);
+        edit(op.undo);
+    }
+    function redo() {
+        const op = redos[redos.length - 1];
+        if (!op)
+            return;
+        redos = redos.slice(0, -1);
+        undos = undos.concat([op]);
+        edit(op.redo);
+    }
+    function indexes(a, n) {
+        return Array.from({ length: n }, (_, k) => String(a + k));
+    }
+    function selection() {
+        return visualFrom < 0 ? [queueSel, queueSel] : [Math.min(visualFrom, queueSel), Math.max(visualFrom, queueSel)];
+    }
+    // count lines from the cursor (3dd), or the visual selection.
+    function deleteLines(count) {
+        let [a, b] = selection();
+        if (visualFrom < 0)
+            b = Math.min(queue.length - 1, a + Math.max(1, count || 1) - 1);
+        const ids = queue.slice(a, b + 1).map(e => e.id);
+        if (ids.length === 0)
+            return;
+        register = ids;
+        apply({ redo: [["remove"].concat(indexes(a, ids.length))], undo: [["insert", String(a)].concat(ids)] });
+        queueSel = Math.max(0, Math.min(a, queue.length - 1 - ids.length));
+        visualFrom = -1;
+    }
+    function yankLines(count) {
+        let [a, b] = selection();
+        if (visualFrom < 0)
+            b = Math.min(queue.length - 1, a + Math.max(1, count || 1) - 1);
+        register = queue.slice(a, b + 1).map(e => e.id);
+        visualFrom = -1;
+    }
+    function paste(after) {
+        if (register.length === 0)
+            return;
+        const at = Math.min(queue.length, queueSel + (after && queue.length > 0 ? 1 : 0));
+        apply({ redo: [["insert", String(at)].concat(register)], undo: [["remove"].concat(indexes(at, register.length))] });
+        queueSel = at;
+    }
+    // :clear: everything after the song that plays.
+    function clearAfter() {
+        const a = queueCurrent + 1, ids = queue.slice(a).map(e => e.id);
+        if (ids.length > 0)
+            apply({ redo: [["remove"].concat(indexes(a, ids.length))], undo: [["insert", String(a)].concat(ids)] });
+    }
+    function moveLine(d) {
+        const i = queueSel, n = queue.length;
+        if (d > 0 && i < n - 1) {
+            apply({ redo: [["move", String(i), "d"]], undo: [["move", String(i + 1), "u"]] });
+            queueSel = i + 1;
+        } else if (d < 0 && i > 0) {
+            apply({ redo: [["move", String(i), "u"]], undo: [["move", String(i - 1), "d"]] });
+            queueSel = i - 1;
+        }
+    }
+    // For the deck's counts (5j).
+    function step(n) {
+        if (showQueue)
+            queueSel = Math.max(0, Math.min(queue.length - 1, queueSel + n));
+    }
     function queueKey(event) {
-        const n = queue.length, i = queueSel, shift = event.modifiers & Qt.ShiftModifier;
-        if (n === 0)
+        const n = queue.length, i = queueSel, t = event.text;
+        const shift = event.modifiers & Qt.ShiftModifier, alt = event.modifiers & Qt.AltModifier, ctrl = event.modifiers & Qt.ControlModifier;
+        const op = pendingOp;
+        pendingOp = "";
+        if (ctrl && event.key === Qt.Key_R)
+            redo();
+        else if (t === "u" && !ctrl)
+            undo();
+        else if (t === "p")
+            paste(true);
+        else if (t === "P")
+            paste(false);
+        else if (n === 0)
             return false;
-        if (event.key === Qt.Key_J && shift) {
-            if (i < n - 1) {
-                nd(["move", String(i), "d"]);
-                queueSel = i + 1;
-            }
-        } else if (event.key === Qt.Key_K && shift) {
-            if (i > 0) {
-                nd(["move", String(i), "u"]);
-                queueSel = i - 1;
-            }
-        } else if (event.key === Qt.Key_J || event.key === Qt.Key_Down)
+        else if ((alt || shift) && event.key === Qt.Key_J)
+            moveLine(1);
+        else if ((alt || shift) && event.key === Qt.Key_K)
+            moveLine(-1);
+        else if (event.key === Qt.Key_J || event.key === Qt.Key_Down)
             queueSel = Math.min(n - 1, i + 1);
         else if (event.key === Qt.Key_K || event.key === Qt.Key_Up)
             queueSel = Math.max(0, i - 1);
-        else if (event.key === Qt.Key_G)
-            queueSel = shift ? n - 1 : 0;
+        else if (event.key === Qt.Key_G && shift)
+            queueSel = n - 1;
+        else if (t === "V")
+            visualFrom = visualFrom < 0 ? i : -1;
+        else if (event.key === Qt.Key_Escape && visualFrom >= 0)
+            visualFrom = -1;
+        else if (t === "x" || event.key === Qt.Key_Delete || (t === "d" && (op === "d" || visualFrom >= 0)))
+            deleteLines(1);
+        else if (t === "y" && (op === "y" || visualFrom >= 0))
+            yankLines(1);
+        else if (t === "d" || t === "y")
+            pendingOp = t;
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
             nd(["jump", String(i)]);
-        else if (event.key === Qt.Key_X || event.key === Qt.Key_Delete) {
-            nd(["remove", String(i)]);
-            queueSel = Math.max(0, Math.min(i, n - 2));
-        } else
+        else
             return false;
         return true;
     }
@@ -243,21 +354,21 @@ PanelWindow {
 
     // Both channels from cava: the left half is the left channel high to low, the right half
     // the right channel low to high. Shown low to high, left above the line, right below.
-    property var left: []
-    property var right: []
+    property var levelsL: []
+    property var levelsR: []
     Process {
         running: mode.visible && mode.playing && !mode.calm
         command: [NixInfo.cava, "-p", NixInfo.cavaStereoConf]
         stdout: SplitParser {
             onRead: data => {
                 const v = data.split(";").slice(0, 2 * mode.nBars).map(Number);
-                mode.left = v.slice(0, mode.nBars).reverse();
-                mode.right = v.slice(mode.nBars, 2 * mode.nBars);
+                mode.levelsL = v.slice(0, mode.nBars).reverse();
+                mode.levelsR = v.slice(mode.nBars, 2 * mode.nBars);
             }
         }
         onRunningChanged: if (!running) {
-            mode.left = [];
-            mode.right = [];
+            mode.levelsL = [];
+            mode.levelsR = [];
         }
     }
 
@@ -288,37 +399,17 @@ PanelWindow {
             Keys.onPressed: event => {
                 const p = mode.player;
                 if (mode.showLists && mode.listsKey(event)) {}
+                else if (mode.showQueue && mode.queueKey(event)) {}
                 else if (event.key === Qt.Key_Escape)
                     mode.navigate("");
                 else if (event.key === Qt.Key_Question)
                     mode.navigate("search");
-                else if (event.key === Qt.Key_Tab || event.key === Qt.Key_1)
-                    mode.navigate("home");
-                else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_2)
-                    mode.navigate("library");
                 else if (!p)
                     return;
-                else if (event.key === Qt.Key_Q) {
-                    mode.showLists = false;
-                    mode.showQueue = !mode.showQueue;
-                }
-                else if (event.key === Qt.Key_Plus && mode.now.song_id)
-                    mode.openLists();
-                else if (event.key === Qt.Key_D)
-                    mode.toggleAutodj();
-                else if (event.key === Qt.Key_S && mode.now.song_id)
-                    mode.toggleStar();
-                else if (mode.showQueue && mode.queueKey(event)) {}
-                else if (event.key === Qt.Key_Space && p.canTogglePlaying)
-                    p.togglePlaying();
                 else if (event.key === Qt.Key_Left)
                     mode.seek(mode.position - 10);
                 else if (event.key === Qt.Key_Right)
                     mode.seek(mode.position + 10);
-                else if (event.key === Qt.Key_P && p.canGoPrevious)
-                    p.previous();
-                else if (event.key === Qt.Key_N && p.canGoNext)
-                    p.next();
                 else
                     return;
                 event.accepted = true;
@@ -394,7 +485,7 @@ PanelWindow {
         PlainText {
             x: 900 * mode.u
             y: 110 * mode.u
-            text: mode.showLists ? "playlists  ·  j k  entrée  ajouter  ·  échap" : (mode.showQueue ? "file  ·  j k  entrée  x  J K" : "paroles  ·  q  la file") + "  ·  +  playlist  ·  s  favori  ·  d  autodj " + (mode.autodj ? "oui" : "non")
+            text: mode.showLists ? "playlists" : (mode.showQueue ? "file" : "paroles")
             color: mode.dim
             font.family: mode.sans
             font.weight: Font.Bold
@@ -537,6 +628,23 @@ PanelWindow {
                 readonly property bool playing: index === mode.queueCurrent
                 width: queueView.width
                 height: 64 * mode.u
+                readonly property bool inVisual: mode.visualFrom >= 0 && index >= Math.min(mode.visualFrom, mode.queueSel) && index <= Math.max(mode.visualFrom, mode.queueSel)
+                // The cursor line, and the lines selected with V.
+                Rectangle {
+                    anchors.fill: parent
+                    visible: entry.sel || entry.inVisual
+                    color: entry.inVisual ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(1, 1, 1, 0.05)
+                }
+                PlainText {
+                    x: 24 * mode.u
+                    width: 40 * mode.u
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignRight
+                    text: entry.sel ? String(entry.index + 1) : String(Math.abs(entry.index - mode.queueSel))
+                    color: entry.sel ? mode.accent : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.3)
+                    font.family: mode.mono
+                    font.pixelSize: 15 * mode.u
+                }
                 // The playing one carries a piece of fil; the chosen one is in full white.
                 Rectangle {
                     visible: entry.playing
@@ -547,7 +655,7 @@ PanelWindow {
                     color: mode.accent
                 }
                 Column {
-                    x: 34 * mode.u
+                    x: 84 * mode.u
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - x
                     PlainText {
@@ -577,13 +685,6 @@ PanelWindow {
             }
         }
 
-        PlayerNav {
-            anchors.right: parent.right
-            anchors.rightMargin: 110 * mode.u
-            y: 56 * mode.u
-            u: mode.u
-            current: "playing"
-        }
         // Bottom: both channels, the played part in the accent; click to seek.
         PlainText {
             anchors.right: parent.right
@@ -616,7 +717,7 @@ PanelWindow {
                         width: parent.width
                         radius: 2
                         color: parent.tone
-                        height: (4 + (mode.left.length ? mode.left[parent.index] : 6)) * mode.u
+                        height: (4 + (mode.levelsL.length ? mode.levelsL[parent.index] : 6)) * mode.u
                         Behavior on height {
                             NumberAnimation {
                                 duration: 70
@@ -629,7 +730,7 @@ PanelWindow {
                         width: parent.width
                         radius: 2
                         color: parent.tone
-                        height: (4 + (mode.right.length ? mode.right[parent.index] : 6)) * mode.u
+                        height: (4 + (mode.levelsR.length ? mode.levelsR[parent.index] : 6)) * mode.u
                         Behavior on height {
                             NumberAnimation {
                                 duration: 70
