@@ -224,7 +224,15 @@ Item {
 
             LockLayout {
                 id: layout
-                visible: !deckLoader.item || root.typing
+                // Cross-fades with the player (player mode): the password comes up as the player goes.
+                opacity: !deckLoader.item || root.typing ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.calm ? 0 : 260
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 calm: root.calm
                 cover: root.now.cover ? "file://" + root.now.cover : ""
                 album: root.now.album || ""
@@ -263,7 +271,14 @@ Item {
                 id: deckLoader
                 anchors.fill: parent
                 active: root.playerMode && surface.screen === Quickshell.screens[0]
-                visible: !root.typing
+                opacity: root.typing ? 0 : 1
+                visible: opacity > 0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.calm ? 0 : 260
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 sourceComponent: PlayerDeck {
                     now: root.now
                     accent: root.accent

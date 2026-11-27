@@ -7,7 +7,7 @@ import "Player.js" as Player
 import "Fuzzy.js" as Fuzzy
 
 // The player as an nvim: pages and library places are buffers, with a jumplist, a bufferline at
-// the top, a statusline at the bottom, a leader (Space) and a g prefix shown by which-key, and the
+// the top, a statusline at the bottom (the pending prefix shown there, as showcmd), a leader (Space) and a g prefix, and the
 // picker over it all. Pages keep their own moves (hjkl, Enter…); keys they leave reach the deck.
 // Hosted by the shell's player window (Super+P) and by the lock in player mode (Tab on the lock).
 // page "" means the player was left (Escape, q); its host decides what that does.
@@ -243,12 +243,9 @@ Item {
             seq = first;
             forceActiveFocus();
             expire.restart();
-            whichDelay.restart();
         }
         function end() {
             expire.stop();
-            whichDelay.stop();
-            which.shown = false;
             seq = "";
             if (back)
                 back.forceActiveFocus();
@@ -258,11 +255,6 @@ Item {
             id: expire
             interval: 4000
             onTriggered: prefix.end()
-        }
-        Timer {
-            id: whichDelay
-            interval: 300
-            onTriggered: which.shown = true
         }
         Keys.onPressed: event => {
             event.accepted = true;
@@ -533,7 +525,14 @@ Item {
 
     // Bufferline: the open buffers, the current one in the accent.
     Row {
-        visible: deck.page !== ""
+        // Bufferline and statusline fade with the pages.
+        opacity: deck.page !== "" ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            NumberAnimation {
+                duration: deck.calm ? 0 : 300
+            }
+        }
         anchors.right: parent.right
         anchors.rightMargin: 110 * deck.u
         y: 56 * deck.u
@@ -567,13 +566,11 @@ Item {
         }
     }
 
-    // Which-key: what may follow the prefix typed so far.
+    // The command line's candidates (no which-key: the prefix shows in the statusline, as vim's showcmd).
     Rectangle {
         id: which
-        property bool shown: false
-        // Also the command line's completions.
-        readonly property var entries: cmdline.active ? cmdline.cands.map((c, i) => ({ key: c.key, desc: c.desc, on: i === cmdline.sel })) : deck.keymap.filter(k => !k.direct && k.seq.startsWith(prefix.seq)).map(k => ({ key: deck.label(k.seq.slice(prefix.seq.length)), desc: k.desc }))
-        visible: entries.length > 0 && ((shown && prefix.pending) || cmdline.active)
+        readonly property var entries: cmdline.cands.map((c, i) => ({ key: c.key, desc: c.desc, on: i === cmdline.sel }))
+        visible: cmdline.active && entries.length > 0
         x: 110 * deck.u
         width: parent.width - 2 * x
         anchors.bottom: status.top
@@ -631,7 +628,13 @@ Item {
     }
     Item {
         id: status
-        visible: deck.page !== ""
+        opacity: deck.page !== "" ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            NumberAnimation {
+                duration: deck.calm ? 0 : 300
+            }
+        }
         x: 110 * deck.u
         width: parent.width - 2 * x
         height: 30 * deck.u
