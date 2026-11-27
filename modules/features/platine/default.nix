@@ -24,6 +24,7 @@ in
         self'.packages.osd-volume
         self'.packages.osd-brightness
         self'.packages.platine-pinentry
+        self'.packages.platine-nd
         pkgs.libnotify
       ];
       # Lock screen: a password-only service and a fingerprint-only one, run in parallel.
@@ -61,7 +62,16 @@ in
           RestartSec = 1;
         };
       };
-      # Follows Feishin and publishes the playing album for the shell.
+      # The player: mpv without a window, driven through its socket by platine-nd, seen by the
+      # rest of the desktop through MPRIS (mpv-mpris). Its playlist is the queue.
+      systemd.user.services.platine-player = session // {
+        serviceConfig = {
+          ExecStart = "${pkgs.mpv.override { scripts = [ pkgs.mpvScripts.mpris ]; }}/bin/mpv --no-config --idle=yes --no-video --no-terminal --input-ipc-server=%t/platine/mpv.sock --gapless-audio=weak --prefetch-playlist=yes --replaygain=album --cache=yes";
+          Restart = "always";
+          RestartSec = 2;
+        };
+      };
+      # Follows the player and publishes the playing album for the shell.
       systemd.user.services.platine = session // {
         serviceConfig = {
           ExecStart = "${self'.packages.platine}/bin/platine";
@@ -84,6 +94,8 @@ in
       packages.quickshell = inputs.wrappers.wrappers.quickshell.wrap {
         inherit pkgs;
         configDir = ./_shell;
+        # WebP and the other formats beyond JPEG/PNG: Navidrome serves some covers as WebP.
+        prefixVar = [ [ "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtimageformats}/lib/qt-6/plugins" ] ];
         # QML reads these as NixInfo.<key>.
         info = {
           palette = removeAttrs palette [ "ansi" ];
@@ -93,6 +105,7 @@ in
           pkill = "${pkgs.procps}/bin/pkill";
           nmcli = "${pkgs.networkmanager}/bin/nmcli";
           niri = "${pkgs.niri}/bin/niri";
+          nd = "${self'.packages.platine-nd}/bin/platine-nd";
           cliphist = "${pkgs.cliphist}/bin/cliphist";
           # Launcher actions that outlive the shell, run by niri. Arguments are checked here too.
           launcherAct = "${pkgs.writeShellApplication {
@@ -101,7 +114,7 @@ in
               pkgs.cliphist
               pkgs.wl-clipboard
               pkgs.jq
-              pkgs.websocat
+              self'.packages.platine-nd
               pkgs.libnotify
               pkgs.coreutils
             ];
@@ -113,12 +126,10 @@ in
                   [[ $2 =~ ^[0-9]{1,12}$ ]] || exit 1
                   cliphist decode "$2" | wl-copy
                   ;;
-                # Feishin drops a message whose socket closes right away: hold it open 1 s.
                 album)
                   [[ $2 =~ ^[A-Za-z0-9]{1,40}$ ]] || exit 1
-                  if ! { jq -nc --arg id "$2" '{event: "play-album", id: $id}'; sleep 1; } | websocat -u ws://127.0.0.1:4333; then
-                    notify-send "Feishin n'écoute pas sur 4333"
-                  fi
+                  # mpv (platine-player) plays it; platine-nd builds the stream URLs.
+                  platine-nd album "$2" || notify-send "Lecteur indisponible"
                   ;;
                 *) exit 1 ;;
               esac
@@ -191,10 +202,12 @@ in
             cp ${./_shell/PlainText.qml} $out/PlainText.qml
             cp ${./_shell/Secret.qml} $out/Secret.qml
             cp ${./_shell/LockLayout.qml} $out/LockLayout.qml
+            cp ${./_shell/Curves.js} $out/Curves.js
           '';
           shell = inputs.wrappers.wrappers.quickshell.wrap {
             inherit pkgs;
             configDir = "${qml}";
+            prefixVar = [ [ "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtimageformats}/lib/qt-6/plugins" ] ];
             info = {
               palette = removeAttrs palette [ "ansi" ];
               font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Black.ttf";
@@ -270,6 +283,19 @@ in
         text = builtins.readFile ./_pinentry.sh;
       };
 
+      # The player client's hands: ids in, Navidrome and mpv out (see _platine-nd.sh).
+      packages.platine-nd = pkgs.writeShellApplication {
+        name = "platine-nd";
+        runtimeInputs = with pkgs; [
+          curl
+          jq
+          socat
+          findutils
+          coreutils
+        ];
+        text = builtins.readFile ./_subsonic.sh + builtins.readFile ./_platine-nd.sh;
+      };
+
       packages.platine = pkgs.writeShellApplication {
         name = "platine";
         runtimeInputs = with pkgs; [
@@ -279,7 +305,7 @@ in
           coreutils
           findutils
         ];
-        text = builtins.readFile ./_platine.sh;
+        text = builtins.readFile ./_subsonic.sh + builtins.readFile ./_platine.sh;
       };
 
       checks.platine-shell =
@@ -293,6 +319,8 @@ in
           ''
             node ${./_test-accent.mjs} ${./_shell/Accent.js}
             node ${./_test-launch.mjs} ${./_shell/Launch.js}
+            node ${./_test-eq.mjs} ${./_shell/Eq.js}
+            node ${./_test-curves.mjs} ${./_shell/Curves.js}
             bash ${./_test-pinentry.sh} ${./_pinentry.sh}
             node ${./_test-niri.mjs} ${./_shell/NiriState.js} ${./_test-niri-events.jsonl}
             # Tag text must never reach a rich-text component, and the token-bearing art URL is never read.

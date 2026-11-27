@@ -6,9 +6,12 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
 import NixInfo
+import "Player.js" as Player
+import "Curves.js" as Curves
 
-// The feuille: a sheet that drops from the top edge on Super+B. Cover, track over the album
-// year, an equaliser that doubles as the progress bar, workspaces; time, date and machine state.
+// The feuille: a sheet that slides from the top edge on Super+B, its fil an oscilloscope on the way.
+// Cover, track over the album year, an equaliser that doubles as the progress bar, workspaces;
+// time, date and machine state.
 // Open, it drives the player: click the bars to seek, Space, arrows, N/P; Escape or Super+B closes.
 PanelWindow {
     id: sheet
@@ -22,6 +25,8 @@ PanelWindow {
     readonly property color grey0: "#" + NixInfo.palette.grey0
     readonly property string sans: "Hanken Grotesk"
     readonly property string mono: "IBM Plex Mono"
+    // The human voice: what is said or sung, beside the grotesque that structures.
+    readonly property string serif: "IBM Plex Serif"
     readonly property string glyphs: "Symbols Nerd Font"
     // Sizes follow the screen width (drawn for 1920).
     // From the screen, not the window: the window width follows visible, which follows u.
@@ -35,8 +40,6 @@ PanelWindow {
     onShownChanged: {
         if (shown) {
             keys.forceActiveFocus();
-            if (!calm)
-                glintAnim.restart();
         }
     }
 
@@ -50,17 +53,26 @@ PanelWindow {
         left: true
         right: true
     }
-    implicitHeight: sheetH
+    // Room under the sheet for the trace to swing; input stays on the sheet only.
+    implicitHeight: sheetH + 18 * u
+    mask: Region {
+        item: glass
+    }
     color: "transparent"
-    // Position of the sheet; the surface exists only while some of it is on screen.
-    property real drop: shown ? 0 : -sheetH - 8
-    Behavior on drop {
+    // Position of the sheet: one gesture down, the fil tracing the music on its way (SheetString).
+    // The surface exists only while some of the sheet is on screen.
+    // travel runs 0 -> 1 in time; the spring turns it into the position.
+    // The shell's spring (Curves.js), soft for a full-width sheet; tunable live (ipc anim).
+    property real stiffness: Curves.sheetStiffness
+    property real travel: shown ? 1 : 0
+    Behavior on travel {
+        id: travelB
         NumberAnimation {
-            duration: sheet.calm ? 0 : (sheet.shown ? 260 : 200)
-            easing.type: Easing.OutCubic
+            duration: sheet.calm ? 0 : ((travelB.targetValue > 0.5) ? Curves.springMs(sheet.stiffness) : Curves.leaveMs)
         }
     }
-    visible: drop > -sheetH - 7.5
+    readonly property real drop: -(sheetH + 12) * (1 - (shown ? Curves.spring(travel) : 1 - Curves.spring(1 - travel)))
+    visible: shown || drop > -sheetH - 11.5
 
     IpcHandler {
         target: "feuille"
@@ -69,7 +81,7 @@ PanelWindow {
         }
     }
 
-    readonly property var player: Mpris.players.values.find(p => p.dbusName === "org.mpris.MediaPlayer2.Feishin") ?? null
+    readonly property var player: Player.pick(Mpris.players.values)
     readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
     readonly property real progress: player && player.length > 0 ? Math.min(1, player.position / player.length) : 0
     function clock(s) {
@@ -227,19 +239,19 @@ PanelWindow {
             veilAlpha: 0.35
         }
 
-        Image {
+        Sleeve {
             id: cover
             width: sheet.sheetH
             height: sheet.sheetH
             source: sheet.now.cover ? "file://" + sheet.now.cover : ""
             sourceSize: Qt.size(512, 512)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
+            name: sheet.now.album || ""
         }
 
         // Track, over the album year.
         Item {
-            x: (cover.status === Image.Ready ? sheet.sheetH : 0) + 36 * sheet.u
+            // The sleeve (cover or placeholder) always holds its place.
+            x: sheet.sheetH + 36 * sheet.u
             width: sheet.width - x - sheet.rightW - 90 * sheet.u
             height: sheet.sheetH
             PlainText {
@@ -274,11 +286,9 @@ PanelWindow {
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 10 * sheet.u
                 color: sheet.grey
-                font.family: sheet.sans
-                font.weight: Font.Bold
-                font.pixelSize: 13 * sheet.u
-                font.letterSpacing: 2.5 * sheet.u
-                font.capitalization: Font.AllUppercase
+                font.family: sheet.serif
+                font.italic: true
+                font.pixelSize: 16 * sheet.u
             }
             // Equaliser and progress bar in one: played bars in the accent, the rest dimmed.
             Row {
@@ -370,7 +380,8 @@ PanelWindow {
                         required property int index
                         // niri always keeps an empty workspace last: shown as "+".
                         text: index === sheet.workspaces.length - 1 && modelData.active_window_id === null && !modelData.name ? "+" : (modelData.name || String(modelData.idx))
-                        color: modelData.is_focused ? sheet.fg : wsHover.containsMouse ? sheet.grey : "#" + NixInfo.palette.bg3
+                        // Inactive ones in a translucent fg: bg3 vanished on light covers.
+                        color: modelData.is_focused ? sheet.fg : wsHover.containsMouse ? sheet.grey : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.42)
                         font.family: sheet.sans
                         font.weight: Font.Bold
                         font.pixelSize: 24 * sheet.u
@@ -491,48 +502,15 @@ PanelWindow {
         }
     }
 
-    // The fil rides the sheet's bottom edge, whole (no focused column). When the sheet
-    // lands, two white glints run from its middle to its ends.
-    property real glint: 1
-    SequentialAnimation {
-        id: glintAnim
-        PropertyAction { target: sheet; property: "glint"; value: 0 }
-        PauseAnimation { duration: 260 }
-        NumberAnimation { target: sheet; property: "glint"; from: 0; to: 1; duration: 620; easing.type: Easing.OutCubic }
-    }
-    onGlintChanged: string.requestPaint()
-    onAccentChanged: string.requestPaint()
-    Canvas {
-        id: string
-        y: glass.y + sheet.sheetH - 4
+    // The fil rides the sheet's bottom edge, whole (no focused column).
+    // The fil on the sheet's bottom edge: an oscilloscope of the music on the way down, flat once
+    // the sheet is in place.
+    SheetString {
+        y: glass.y + sheet.sheetH - height / 2 - 2
         width: parent.width
-        height: 4
-        onWidthChanged: requestPaint()
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            const W = width, base = 2;
-            const trace = () => {
-                ctx.beginPath();
-                for (let x = 0; x <= W; x += 8)
-                    ctx.lineTo(x, base);
-                ctx.stroke();
-            };
-            ctx.lineWidth = 4;
-            ctx.strokeStyle = sheet.accent;
-            trace();
-            if (sheet.glint < 1) {
-                for (const side of [-1, 1]) {
-                    const gx = W / 2 + side * sheet.glint * W / 2, r = 130 * sheet.u;
-                    const g = ctx.createLinearGradient(gx - r, 0, gx + r, 0);
-                    const a = 1 - sheet.glint * sheet.glint;
-                    g.addColorStop(0, "rgba(255,255,255,0)");
-                    g.addColorStop(0.5, "rgba(255,255,255," + a + ")");
-                    g.addColorStop(1, "rgba(255,255,255,0)");
-                    ctx.strokeStyle = g;
-                    trace();
-                }
-            }
-        }
+        u: sheet.u
+        accent: sheet.accent
+        levels: sheet.levels
+        progress: 1 + sheet.drop / (sheet.sheetH + 12)
     }
 }

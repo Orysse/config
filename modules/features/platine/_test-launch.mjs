@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma library\n/, "");
-const L = new Function(src + "; return { rank, filter, calc };")();
+const L = new Function(src + "; return { rank, filter, calc, score };")();
 const apps = [
   { name: "Firefox", genericName: "Web Browser", keywords: ["internet"] },
   { name: "Btop++", genericName: "System Monitor" },
@@ -31,4 +31,8 @@ assert.equal(L.calc("1/0"), null);
 assert.equal(L.calc("1+"), null);
 assert.equal(L.calc("alert(1)"), null);
 assert.equal(L.calc("2)"), null);
+assert.ok(L.score(apps[0], "firefox") > L.score(apps[0], "fi"), "a fuller query scores higher");
+assert.ok(L.score(apps[0], "fi") > L.score(apps[0], "ffx"), "a prefix beats letters in order");
+assert.equal(L.score(apps[0], "qqq"), 0);
+assert.equal(L.score(apps[0], ""), 0);
 console.log("launch ranking passed");

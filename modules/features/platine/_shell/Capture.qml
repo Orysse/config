@@ -2,7 +2,9 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Effects
 import NixInfo
+import "Curves.js" as Curves
 
 // Screenshot card: niri takes the shot (Super+S, Print) and copies it; on its ScreenshotCaptured
 // event a card drops from the fil at the top right with the picture, the piece of fil glinting.
@@ -22,8 +24,20 @@ PanelWindow {
         path = typeof p === "string" && p.startsWith("/") ? p : "";
         shown = true;
         hideTimer.restart();
-        if (!calm)
+        if (!calm) {
             shineAnim.restart();
+            exposeAnim.restart();
+        }
+    }
+    property real expose: 0
+    NumberAnimation {
+        id: exposeAnim
+        target: capture
+        property: "expose"
+        from: 0.75
+        to: 0
+        duration: 1100
+        easing.type: Easing.OutCubic
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
@@ -41,12 +55,16 @@ PanelWindow {
     color: "transparent"
     property real drop: shown ? 0 : -card.height - 8
     Behavior on drop {
+        id: dropB
+        // A very soft spring: out of the fil like a print out of the slot. Leave like the rest.
         NumberAnimation {
-            duration: capture.calm ? 0 : (capture.shown ? 260 : 200)
-            easing.type: capture.shown ? Easing.OutCubic : Easing.InCubic
+            duration: capture.calm ? 0 : ((dropB.targetValue > -1) ? Curves.springMs(150) : Curves.leaveMs)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Curves.springCurve
         }
     }
-    visible: drop > -card.height - 7.5
+    // Mapped as soon as it opens, so the whole drop is seen.
+    visible: shown || drop > -card.height - 7.5
 
     Timer {
         id: hideTimer
@@ -78,6 +96,12 @@ PanelWindow {
             fillMode: Image.PreserveAspectFit
             cache: false
             visible: status === Image.Ready
+            // Fresh from the print: overexposed, then settling.
+            layer.enabled: capture.expose > 0
+            layer.effect: MultiEffect {
+                brightness: capture.expose
+                contrast: -0.4 * capture.expose
+            }
         }
         Image {
             anchors.fill: parent

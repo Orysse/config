@@ -16,6 +16,13 @@ Item {
     property color barColor: "#" + NixInfo.palette.fg
     property int beat: 0
     property bool calm: false
+    // The playing track: the fil at the top shows the time left (-1: none), grey on pause.
+    property bool playing: false
+    property real progress: -1
+    property color filColor: glyphColor
+    // Playback controls under the album line; control(action) is "previous", "toggle" or "next".
+    property bool controls: false
+    signal control(string action)
     // Darkening veil over the blurred cover: bg0 turned to the album hue on the lock (Wall).
     property color veil: "#" + NixInfo.palette.bg0
     readonly property var heights: [18, 30, 22, 38, 26, 34, 20, 28]
@@ -111,9 +118,37 @@ Item {
             width: column.width
             text: root.meta
             elide: Text.ElideRight
-            font.family: hanken.name
+            font.family: "IBM Plex Serif"
+            font.italic: true
             font.pixelSize: 26 * root.u
             color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.75)
+        }
+
+        // Music controls (lock only: the greeter has no player). Clicks only: the password field
+        // keeps the keyboard.
+        Row {
+            visible: root.controls
+            y: title.y + title.height + 84 * root.u
+            spacing: 34 * root.u
+            Repeater {
+                model: [["\u{f04ae}", "previous"], [root.playing ? "\u{f03e4}" : "\u{f040a}", "toggle"], ["\u{f04ad}", "next"]]
+                PlainText {
+                    id: control
+                    required property var modelData
+                    text: modelData[0]
+                    color: controlHover.containsMouse ? "#" + NixInfo.palette.fg : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.6)
+                    font.family: "Symbols Nerd Font"
+                    font.pixelSize: 44 * root.u
+                    MouseArea {
+                        id: controlHover
+                        anchors.fill: parent
+                        anchors.margins: -10 * root.u
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.control(control.modelData[1])
+                    }
+                }
+            }
         }
 
         // Password: a glyph at rest, one equaliser bar per typed character.
@@ -170,6 +205,22 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // The fil the equaliser left at the top edge: the played part in the accent (grey on pause).
+    Item {
+        visible: root.progress >= 0
+        width: parent.width
+        height: 4
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.18)
+        }
+        Rectangle {
+            width: parent.width * Math.max(0, Math.min(1, root.progress))
+            height: parent.height
+            color: root.playing ? root.filColor : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.55)
         }
     }
 

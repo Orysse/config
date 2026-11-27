@@ -104,3 +104,17 @@ var sessionActions = [
     // niri still asks: a stray Enter in the launcher must not end the session.
     { name: "Se déconnecter", genericName: "session · niri demande confirmation", keywords: ["logout", "quit"], argv: ["niri", "msg", "action", "quit"] }
 ];
+
+// How well an entry matches, 0..1, for the launcher's level meter: by kind of match, then by how
+// much of the name the query covers.
+function score(e, query) {
+    const q = query.trim().toLowerCase();
+    if (q === "")
+        return 0;
+    const r = rankOf(e, q);
+    if (r < 0)
+        return 0;
+    const base = [1, 0.8, 0.62, 0.45, 0.3][r];
+    const cover = Math.min(1, q.length / Math.max(1, (e.name || "").length));
+    return Math.min(1, base * (0.75 + 0.25 * cover));
+}

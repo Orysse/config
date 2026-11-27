@@ -5,6 +5,7 @@ import Quickshell.Services.Notifications
 import QtQuick
 import QtQuick.Effects
 import NixInfo
+import "Curves.js" as Curves
 
 // Notification server, replacing mako. Text only: no images, markup, links or actions.
 // Cards hang from the fil at the top right: a piece of fil as their top edge (it glints as the
@@ -17,6 +18,7 @@ PanelWindow {
     readonly property color fg: "#" + NixInfo.palette.fg
     readonly property color grey: "#" + NixInfo.palette.grey
     readonly property string sans: "Hanken Grotesk"
+    readonly property string serif: "IBM Plex Serif"
     readonly property string cover: now.cover ? "file://" + now.cover : ""
     property var history: []
 
@@ -93,19 +95,16 @@ PanelWindow {
         interactive: false
         spacing: 12
         model: cards
-        // Drops from under the fil, goes back up into it.
-        add: Transition {
-            NumberAnimation { property: "y"; from: -160; duration: notifs.calm ? 0 : 260; easing.type: Easing.OutCubic }
-        }
+        // Cards unroll from the fil (see the delegate); they go back up into it.
         remove: Transition {
             SequentialAnimation {
                 PropertyAction { target: list; property: "removing"; value: true }
-                NumberAnimation { property: "y"; to: -200; duration: notifs.calm ? 0 : 200; easing.type: Easing.InCubic }
+                NumberAnimation { property: "y"; to: -200; duration: notifs.calm ? 0 : Curves.leaveMs; easing.type: Easing.Bezier; easing.bezierCurve: Curves.springCurve }
                 PropertyAction { target: list; property: "removing"; value: false }
             }
         }
         displaced: Transition {
-            NumberAnimation { property: "y"; duration: notifs.calm ? 0 : 220; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "y"; duration: notifs.calm ? 0 : Curves.rowMs; easing.type: Easing.Bezier; easing.bezierCurve: Curves.springCurve }
         }
 
         delegate: Item {
@@ -116,7 +115,17 @@ PanelWindow {
             required property string app
             required property bool critical
             width: list.width
-            height: text.implicitHeight + 46
+            // Unrolls from the fil like a blind: the bottom edge drops, the text stays put.
+            property real unroll: notifs.calm ? 1 : 0
+            NumberAnimation on unroll {
+                running: !notifs.calm
+                from: 0
+                to: 1
+                duration: Curves.cardMs
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Curves.springCurve
+            }
+            height: (text.implicitHeight + 46) * unroll
             clip: true
             readonly property color edgeColor: critical ? "#" + NixInfo.palette.red : index === 0 ? notifs.accent : Qt.rgba(1, 1, 1, 0.18)
 
@@ -215,8 +224,9 @@ PanelWindow {
                     visible: card.body !== ""
                     text: card.body
                     color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.72)
-                    font.family: notifs.sans
-                    font.pixelSize: 14
+                    font.family: notifs.serif
+                    font.italic: true
+                    font.pixelSize: 15
                     wrapMode: Text.Wrap
                     maximumLineCount: 4
                     elide: Text.ElideRight

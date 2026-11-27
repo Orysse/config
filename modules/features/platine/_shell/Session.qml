@@ -3,6 +3,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import NixInfo
+import "Curves.js" as Curves
 import "Launch.js" as Launch
 
 // Session screen, on the power button: lock, sleep, restart, power off, log out. Drawn like the
@@ -25,10 +26,15 @@ PanelWindow {
     readonly property var choices: Launch.sessionActions
     property bool shown: false
     property int selected: 3
+    // The choices then arrive one by one, like a tracklist.
+    signal arrive()
     onShownChanged: {
         selected = 3;
-        if (shown)
+        if (shown) {
             keys.forceActiveFocus();
+            if (!calm)
+                arrive();
+        }
     }
 
     Process {
@@ -45,6 +51,11 @@ PanelWindow {
 
     IpcHandler {
         target: "session"
+        // Readable with: quickshell ipc prop get session locked
+        readonly property bool locked: session.locked
+        function toggle(): void {
+            session.shown = !session.shown;
+        }
         function power(): void {
             if (session.locked)
                 session.run(["systemctl", "suspend"]);
@@ -64,18 +75,20 @@ PanelWindow {
         right: true
     }
     color: "transparent"
-    visible: shown || page.opacity > 0
+    visible: shown || session.fader > 0
+    property real fader: shown ? 1 : 0
+    Behavior on fader {
+        id: faderB
+        NumberAnimation {
+            duration: session.calm ? 0 : ((faderB.targetValue > 0.5) ? 300 : Curves.leaveMs)
+        }
+    }
 
     Item {
         id: page
         anchors.fill: parent
-        opacity: session.shown ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: session.calm ? 0 : 200
-                easing.type: Easing.OutCubic
-            }
-        }
+        // Down by notches, like a fader pulled to silence (six steps).
+        opacity: Math.ceil(session.fader * 6) / 6
 
         Item {
             id: keys
@@ -127,6 +140,23 @@ PanelWindow {
                     readonly property bool sel: index === session.selected
                     width: label.implicitWidth + 60 * session.u
                     height: 104 * session.u
+                    property real enter: 1
+                    opacity: enter
+                    transform: Translate {
+                        y: (1 - row.enter) * 16 * session.u
+                    }
+                    Connections {
+                        target: session
+                        function onArrive() {
+                            row.enter = 0;
+                            rowIn.restart();
+                        }
+                    }
+                    SequentialAnimation {
+                        id: rowIn
+                        PauseAnimation { duration: 260 + row.index * 60 }
+                        NumberAnimation { target: row; property: "enter"; to: 1; duration: Curves.rowMs; easing.type: Easing.Bezier; easing.bezierCurve: Curves.springCurve }
+                    }
                     // A piece of fil in the accent before the chosen one.
                     Rectangle {
                         x: -60 * session.u
@@ -135,9 +165,11 @@ PanelWindow {
                         height: 8 * session.u
                         color: session.accent
                         Behavior on width {
-                            NumberAnimation {
-                                duration: session.calm ? 0 : 160
-                                easing.type: Easing.OutCubic
+                            enabled: !session.calm
+                            SpringAnimation {
+                                spring: 6
+                                damping: 0.35
+                                epsilon: 0.3
                             }
                         }
                     }
@@ -161,7 +193,8 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: session.selected = row.index
+                        // Movement, not entering: the screen may open under a still cursor.
+                        onPositionChanged: session.selected = row.index
                         onClicked: session.choose(row.index)
                     }
                 }

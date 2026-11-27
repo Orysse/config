@@ -4,6 +4,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import QtQuick
 import NixInfo
+import "Player.js" as Player
 
 // The fil: 8 px at the top edge. Columns of the active workspace (focused one in the accent),
 // track progress, and one "attention" corner. No text.
@@ -34,14 +35,36 @@ PanelWindow {
 
     readonly property bool primary: Quickshell.screens[0] === screen
     readonly property real total: columns.reduce((a, c) => a + c.width, 0)
-    readonly property var player: Mpris.players.values.find(p => p.dbusName === "org.mpris.MediaPlayer2.Feishin") ?? null
+    readonly property var player: Player.pick(Mpris.players.values)
     readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
     readonly property real battery: UPower.displayDevice.ready ? UPower.displayDevice.percentage : 1
     readonly property bool discharging: UPower.onBattery
 
+    // Neighbouring workspace: the columns band slides one notch, from the side it comes from.
+    function nudge(dir) {
+        if (calm)
+            return;
+        nudgeAnim.stop();
+        bandShift.x = dir * 80;
+        fil.nudgeFade = 0;
+        nudgeAnim.start();
+        streakAnim.from = dir > 0 ? -streak.width : fil.width;
+        streakAnim.to = dir > 0 ? fil.width : -streak.width;
+        streakAnim.restart();
+    }
+    property real nudgeFade: 1
+    ParallelAnimation {
+        id: nudgeAnim
+        NumberAnimation { target: bandShift; property: "x"; to: 0; duration: 250; easing.type: Easing.OutCubic }
+        NumberAnimation { target: fil; property: "nudgeFade"; to: 1; duration: 200; easing.type: Easing.OutCubic }
+    }
+
     // Columns band (y 0-3): widths proportional to niri's columns, 3 px gaps.
     Row {
-        opacity: fil.presence
+        opacity: fil.presence * fil.nudgeFade
+        transform: Translate {
+            id: bandShift
+        }
         x: 0
         y: 0
         spacing: 3
@@ -106,5 +129,26 @@ PanelWindow {
         width: 24
         height: 8
         color: "#" + NixInfo.palette.red
+    }
+
+    // The neighbour step also sends a glint along the fil, in the direction of travel.
+    Rectangle {
+        id: streak
+        visible: streakAnim.running
+        width: fil.width * 0.28
+        height: 4
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: 0.5; color: "white" }
+            GradientStop { position: 1; color: "transparent" }
+        }
+    }
+    NumberAnimation {
+        id: streakAnim
+        target: streak
+        property: "x"
+        duration: 380
+        easing.type: Easing.OutCubic
     }
 }

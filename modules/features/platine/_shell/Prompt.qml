@@ -92,6 +92,8 @@ PanelWindow {
     onNeedsInputChanged: if (needsInput) field.forceActiveFocus()
     onShownChanged: {
         field.text = "";
+        if (shown && !calm)
+            settle.restart();
         if (shown)
             needsInput ? field.forceActiveFocus() : keys.forceActiveFocus();
     }
@@ -127,7 +129,17 @@ PanelWindow {
     visible: shown
 
     Item {
+        id: stage
         anchors.fill: parent
+        // No musical gesture here: there at once, with a slight settle, recognisable among all.
+        NumberAnimation on scale {
+            id: settle
+            running: false
+            from: 1.012
+            to: 1
+            duration: 120
+            easing.type: Easing.OutCubic
+        }
         Item {
             id: keys
             Keys.onPressed: event => {

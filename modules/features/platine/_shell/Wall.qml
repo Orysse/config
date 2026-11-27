@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import QtQuick
 import QtQuick.Effects
 import NixInfo
+import "Curves.js" as Curves
 import "Accent.js" as Accent
 
 // Wallpaper layer: the playing album as a poster (blurred cover, title, sleeve).
@@ -25,6 +26,31 @@ PanelWindow {
 
     property var now: ({})
     property string coverUrl: now.cover ? "file://" + now.cover : ""
+    // What the poster shows: switched a frame after the old poster has been frozen underneath,
+    // so a new album dissolves over the previous one instead of coming up from black.
+    property string shownUrl: ""
+    property var shown: ({})
+    function swapPoster() {
+        if (calm || shownUrl === "") {
+            shownUrl = coverUrl;
+            shown = now;
+            return;
+        }
+        previous.scheduleUpdate();
+        previous.visible = true;
+        swap.restart();
+    }
+    // Same album, next track: the text follows at once.
+    // (From now itself: the coverUrl binding may not be updated yet when this runs.)
+    onNowChanged: if ((now.cover ? "file://" + now.cover : "") === shownUrl) shown = now
+    Timer {
+        id: swap
+        interval: 40
+        onTriggered: {
+            root.shown = root.now;
+            root.shownUrl = root.coverUrl;
+        }
+    }
     property real ceiling: 1
     property string accent: "#" + NixInfo.palette.accent
     // Darkening veil, bg0 turned to the album hue (see Accent.js).
@@ -46,16 +72,24 @@ PanelWindow {
     }
 
 
+    // The previous poster, frozen, under the new one while it dissolves in.
+    ShaderEffectSource {
+        id: previous
+        anchors.fill: parent
+        sourceItem: poster
+        live: false
+        visible: false
+    }
     Item {
         id: poster
         anchors.fill: parent
-        visible: root.coverUrl !== ""
+        visible: root.shownUrl !== ""
         opacity: 0
 
         Image {
             id: blurSource
             anchors.fill: parent
-            source: root.coverUrl
+            source: root.shownUrl
             sourceSize: Qt.size(240, 150)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -91,7 +125,7 @@ PanelWindow {
             anchors.leftMargin: 64
             anchors.bottomMargin: 64
             width: parent.width - 520
-            text: root.now.album || ""
+            text: root.shown.album || ""
             elide: Text.ElideRight
             font.family: "Hanken Grotesk"
             font.weight: Font.Black
@@ -105,7 +139,7 @@ PanelWindow {
             anchors.bottom: title.top
             anchors.bottomMargin: 14
             width: title.width
-            text: [root.now.artist, root.now.year].filter(x => x).join("  ·  ")
+            text: [root.shown.artist, root.shown.year].filter(x => x).join("  ·  ")
             elide: Text.ElideRight
             font.family: "Hanken Grotesk"
             font.weight: Font.Bold
@@ -121,17 +155,22 @@ PanelWindow {
             anchors.margins: 64
             width: 300
             height: 300
-            source: root.coverUrl
+            transform: Translate {
+                id: sleeveRise
+            }
+            source: root.shownUrl
             sourceSize: Qt.size(360, 360)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
         }
-        NumberAnimation on opacity {
+        // The new album dissolves in over the frozen old one, its blur settling from a slight
+        // zoom and the sleeve rising into place on the shell's spring.
+        ParallelAnimation {
             id: fade
-            from: 0
-            to: 1
-            duration: root.calm ? 0 : 800
-            easing.type: Easing.OutCubic
+            NumberAnimation { target: poster; property: "opacity"; from: 0; to: 1; duration: root.calm ? 0 : 380; easing.type: Easing.OutCubic }
+            NumberAnimation { target: poster; property: "scale"; from: root.calm ? 1 : 1.03; to: 1; duration: root.calm ? 0 : 600; easing.type: Easing.Bezier; easing.bezierCurve: Curves.springCurve }
+            NumberAnimation { target: sleeveRise; property: "y"; from: root.calm ? 0 : 40; to: 0; duration: root.calm ? 0 : Curves.sheetMs; easing.type: Easing.Bezier; easing.bezierCurve: Curves.springCurve }
+            onFinished: previous.visible = false
         }
     }
 
@@ -186,6 +225,7 @@ PanelWindow {
     }
 
     onCoverUrlChanged: {
+        swapPoster();
         if (coverUrl === "")
             return;
         sampler.pending = coverUrl;

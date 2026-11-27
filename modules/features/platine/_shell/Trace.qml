@@ -33,13 +33,26 @@ PanelWindow {
     visible: true
 
     readonly property bool running: anim.running
+    signal stepped(int dir)
+    // The full lap on demand: entering or leaving the player, a virtual workspace.
+    function lap(goingDown) {
+        if (calm)
+            return;
+        down = goingDown;
+        anim.restart();
+    }
     property int lastIdx: -1
     property bool down: true
     property real t: 0
     onActiveIdxChanged: {
         if (lastIdx >= 0 && activeIdx >= 0 && activeIdx !== lastIdx && !calm) {
-            down = activeIdx > lastIdx;
-            anim.restart();
+            // The full lap is for long jumps; a neighbour only nudges the fil's columns band.
+            if (Math.abs(activeIdx - lastIdx) > 1) {
+                down = activeIdx > lastIdx;
+                anim.restart();
+            } else {
+                stepped(activeIdx > lastIdx ? 1 : -1);
+            }
         }
         lastIdx = activeIdx;
     }

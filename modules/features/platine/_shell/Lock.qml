@@ -2,8 +2,11 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pam
+import Quickshell.Services.Mpris
 import QtQuick
+import QtQuick.Effects
 import NixInfo
+import "Player.js" as Player
 
 // Lock screen (ext-session-lock). If the shell dies while locked, niri keeps the session locked.
 // Password and fingerprint run as two PAM conversations; the first success unlocks.
@@ -15,17 +18,23 @@ Item {
     property string status: ""
     property bool busy: false
     property bool fingerAvailable: true
-    readonly property bool locked: lock.locked
+    // Kept here rather than bound to lock.locked: WlSessionLock does not signal its release, so a
+    // binding stayed true after unlocking (and the power button suspended an unlocked session).
+    property bool locked: false
     property bool calm: false
     // The glyph lives in each lock surface (its own context): it listens for this.
     signal refused()
 
     // A curtain that looks exactly like the lock screen, outside the session lock, so it can
-    // move over the real desktop: it drops before locking and rises after unlocking.
-    // The session is not locked during the 420 ms drop (accepted: local attacker out of scope).
-    // 0: covering the screen, -1: above it.
-    property real curtain: -1
+    // play over the real desktop: it comes up as equaliser bands, the fil riding their tops, before
+    // locking; after unlocking its bands fall under gravity, the fil still on their tops.
+    // The session is not locked during the 480 ms reveal (accepted: local attacker out of scope).
+    // 0: hidden, 1: covering the screen.
+    property real curtain: 0
     property bool curtainOn: false
+    property real seed: 1.3
+    // Unlocking: the curtain falls (bands under gravity, peak marks) instead of folding back.
+    property bool releasing: false
     function lockNow() {
         if (lock.locked || root.curtainOn)
             return;
@@ -34,11 +43,14 @@ Item {
             engage();
             return;
         }
+        root.seed = Math.random() * 6;
+        root.releasing = false;
         root.curtainOn = true;
         drop.restart();
     }
     function engage() {
         lock.locked = true;
+        root.locked = true;
         root.fingerAvailable = true;
         finger.start();
     }
@@ -48,15 +60,17 @@ Item {
         root.busy = false;
         if (root.calm) {
             lock.locked = false;
+            root.locked = false;
             return;
         }
-        root.curtain = 0;
+        root.curtain = 1;
+        root.releasing = true;
         root.curtainOn = true;
         rise.restart();
     }
     SequentialAnimation {
         id: drop
-        NumberAnimation { target: root; property: "curtain"; from: -1; to: 0; duration: 420; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "curtain"; from: 0; to: 1; duration: 480 }
         ScriptAction { script: root.engage() }
         // Let the lock surface map under the curtain before it goes.
         PauseAnimation { duration: 200 }
@@ -66,11 +80,24 @@ Item {
         id: rise
         // The curtain maps under the lock surface first, then the lock lets go.
         PauseAnimation { duration: 80 }
-        ScriptAction { script: lock.locked = false }
+        ScriptAction { script: { lock.locked = false; root.locked = false; } }
         PauseAnimation { duration: 60 }
-        NumberAnimation { target: root; property: "curtain"; from: 0; to: -1; duration: 460; easing.type: Easing.InOutCubic }
+        NumberAnimation { target: root; property: "curtain"; from: 1; to: 0; duration: 560 }
         PropertyAction { target: root; property: "curtainOn"; value: false }
     }
+
+    // The playing track, for the fil and the controls.
+    readonly property var player: Player.pick(Mpris.players.values)
+    readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
+    readonly property real progress: player && player.length > 0 ? Math.min(1, player.position / player.length) : -1
+    Timer {
+        running: (root.locked || root.curtainOn) && root.player !== null
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.player.positionChanged()
+    }
+
     Variants {
         model: Quickshell.screens
         PanelWindow {
@@ -90,10 +117,13 @@ Item {
             mask: Region {}
             visible: root.curtainOn
             Item {
-                width: parent.width
-                height: parent.height
-                y: root.curtain * height
-                clip: true
+                id: curtainContent
+                anchors.fill: parent
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: reveal.mask
+                }
                 Rectangle {
                     anchors.fill: parent
                     color: "#" + NixInfo.palette.bg0
@@ -106,7 +136,18 @@ Item {
                     glyph: "\u{f0237}"
                     glyphColor: root.accent
                     veil: root.veil
+                    playing: root.playing
+                    progress: root.progress
+                    filColor: root.accent
                 }
+            }
+            EqReveal {
+                id: reveal
+                anchors.fill: parent
+                t: root.curtain
+                seed: root.seed
+                falling: root.releasing
+                accent: root.accent
             }
         }
     }
@@ -178,6 +219,21 @@ Item {
                 glyph: root.fingerAvailable ? "\u{f0237}" : "\u{f07f5}"
                 glyphColor: root.status !== "" ? "#" + NixInfo.palette.red : root.accent
                 veil: root.veil
+                playing: root.playing
+                progress: root.progress
+                filColor: root.accent
+                controls: root.player !== null
+                onControl: action => {
+                    const p = root.player;
+                    if (!p)
+                        return;
+                    if (action === "previous" && p.canGoPrevious)
+                        p.previous();
+                    else if (action === "toggle" && p.canTogglePlaying)
+                        p.togglePlaying();
+                    else if (action === "next" && p.canGoNext)
+                        p.next();
+                }
                 count: field.length
                 // The glyph lives in each lock surface (its own context): it listens for this.
                 Connections {

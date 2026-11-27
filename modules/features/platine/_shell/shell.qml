@@ -29,6 +29,15 @@ ShellRoot {
         calmFile.setText(on ? "on\n" : "off\n");
         calmKdl.setText(on ? "animations {\n    off\n}\n" : "");
     }
+    // Stiffness of the sheets' spring (feuille, launcher), tunable live to find the right weight:
+    // quickshell ipc call anim stiffness <100-1500>   (400: about 460 ms to settle)
+    property real sheetStiffness: 400
+    IpcHandler {
+        target: "anim"
+        function stiffness(k: int): void {
+            shell.sheetStiffness = Math.max(100, Math.min(1500, k));
+        }
+    }
     IpcHandler {
         target: "calm"
         function toggle(): void { shell.setCalm(!shell.calm); }
@@ -59,6 +68,9 @@ ShellRoot {
                     return;
                 if (event.ScreenshotCaptured)
                     captureCard.show(event.ScreenshotCaptured.path);
+                // The player is a virtual workspace: switching workspace leaves it.
+                if (event.WorkspaceActivated && event.WorkspaceActivated.focused && shell.playerPage !== "")
+                    shell.playerPage = "";
                 NiriState.apply(shell.niri, event);
                 shell.rev++;
             }
@@ -124,6 +136,20 @@ ShellRoot {
                 casting: shell.rev >= 0 && NiriState.casting(shell.niri)
                 trackX: trace.trackX
             }
+            Connections {
+                target: shell
+                function onPlayerLap(goingDown) {
+                    if (perScreen.modelData === Quickshell.screens[0])
+                        trace.lap(goingDown);
+                }
+            }
+            // A neighbouring workspace nudges the fil instead of the full lap.
+            Connections {
+                target: trace
+                function onStepped(dir) {
+                    filItem.nudge(dir);
+                }
+            }
             Trace {
                 columns: filItem.columns
                 id: trace
@@ -148,14 +174,57 @@ ShellRoot {
             } catch (e) {}
         }
     }
+    // The player: three pages, one open at a time (Super+M home, Super+P listening).
+    // quickshell ipc call player open <home|library|playing>   (the open page again closes it)
+    property string playerPage: ""
+    // Entering and leaving it laps the screen like a workspace jump (down in, up out).
+    signal playerLap(bool goingDown)
+    property bool playerOpen: playerPage !== ""
+    onPlayerOpenChanged: playerLap(playerOpen)
+    IpcHandler {
+        target: "player"
+        function open(page: string): void {
+            if (["home", "library", "playing"].indexOf(page) < 0)
+                return;
+            shell.playerPage = shell.playerPage === page ? "" : page;
+        }
+        // Mod+1..9 call it: niri emits nothing when the target is already the current workspace.
+        function close(): void {
+            shell.playerPage = "";
+        }
+    }
+    Home {
+        screen: Quickshell.screens[0]
+        now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+        shown: shell.playerPage === "home"
+        onNavigate: page => shell.playerPage = page
+        onOpenAlbum: album => {
+            library.openAlbum(album);
+            shell.playerPage = "library";
+        }
+    }
+    Library {
+        id: library
+        screen: Quickshell.screens[0]
+        now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+        shown: shell.playerPage === "library"
+        onNavigate: page => shell.playerPage = page
+    }
     MusicMode {
         screen: Quickshell.screens[0]
         now: shell.now
         accent: shell.accent
         veil: shell.veil
         calm: shell.calm
+        shown: shell.playerPage === "playing"
+        onNavigate: page => shell.playerPage = page
     }
     Launcher {
+        stiffness: shell.sheetStiffness
         screen: Quickshell.screens[0]
         now: shell.now
         accent: shell.accent
@@ -169,6 +238,7 @@ ShellRoot {
     }
     Feuille {
         id: feuille
+        stiffness: shell.sheetStiffness
         screen: Quickshell.screens[0]
         now: shell.now
         accent: shell.accent

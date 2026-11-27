@@ -1,119 +1,155 @@
-# Follows Feishin and publishes the playing album to $XDG_RUNTIME_DIR/platine.
+# Follows the player (mpv, or Feishin until it goes) and publishes the playing album to
+# $XDG_RUNTIME_DIR/platine, straight from
+# Navidrome: the song by its id (mpv: the stream URL; Feishin: mpris:trackid), its cover, lyrics
+# and file details,
+# and the album list for the launcher.
 # Never decodes images and never reads the MPRIS cover URL (it carries the Subsonic token).
 dir=${XDG_RUNTIME_DIR:?}/platine
 covers=$dir/covers
 albums=$dir/albums.json
-albums_url=https://wall.int.abe.lc/wall/albums.json
 mkdir -p "$covers"
 
+# Album list for the launcher (Super+M), at most hourly: pages of 500.
 refresh_albums() {
-  if [ -s "$albums" ] && [ -z "$(find "$albums" -mmin +60)" ] && [ "${1:-}" != force ]; then
+  local offset=0 page n parts=$albums.parts
+  if [ -s "$albums" ] && [ -z "$(find "$albums" -mmin +60)" ]; then
     return 0
   fi
-  if curl --fail -sS --proto '=https' --max-redirs 0 --max-time 10 --max-filesize 5000000 \
-    -o "$albums.tmp" -- "$albums_url"; then
-    mv "$albums.tmp" "$albums"
-  else
-    echo "platine: albums.json unreachable" >&2
-  fi
+  # Pages go through a file: a 500-album page is larger than one command-line argument may be.
+  : >"$parts"
+  while :; do
+    page=$(subsonic getAlbumList2 "type=alphabeticalByArtist&size=500&offset=$offset") || {
+      echo "platine: album list unreachable" >&2
+      rm -f "$parts"
+      return 0
+    }
+    jq -c '.["subsonic-response"].albumList2.album // []' <<<"$page" >>"$parts"
+    n=$(jq '.["subsonic-response"].albumList2.album // [] | length' <<<"$page")
+    [ "$n" -eq 500 ] && [ "$offset" -lt 20000 ] || break
+    offset=$((offset + 500))
+  done
+  jq -sc "$clean"' add | map({id, name: (.name | clean), artist: ((.artist // "") | clean), year})' \
+    "$parts" >"$albums.tmp" && mv "$albums.tmp" "$albums"
+  rm -f "$parts"
 }
 
-
-# Navidrome (Subsonic API) with the owner's account; the password stays in the sops file and in
-# this process: the per-request token goes to curl through stdin, never through argv.
-nd=https://navidrome.abe.lc
-nd_user=abelc
-pass_file=${NAVIDROME_PASSWORD_FILE:-/run/secrets/api/navidrome}
-subsonic() {
-  local method=$1 query=$2 salt token
-  [ -r "$pass_file" ] || return 1
-  salt=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
-  token=$(printf '%s%s' "$(<"$pass_file")" "$salt" | md5sum | cut -d' ' -f1)
-  printf 'url = "%s/rest/%s?u=%s&t=%s&s=%s&v=1.16.1&c=platine&f=json&%s"\n' \
-    "$nd" "$method" "$nd_user" "$token" "$salt" "$query" |
-    curl --fail -sS --proto '=https' --max-redirs 0 --max-time 10 --max-filesize 3000000 -K -
-}
-
-# Lyrics and file details of the playing track, for the music mode. Once per track.
-last_key=""
+# Lyrics and file details of the playing track, for the music mode.
 details() {
-  local artist=$1 album=$2 track=$3 key q res song sid lyr
-  key="$artist|$album|$track"
-  [ "$key" != "$last_key" ] || return 0
-  last_key=$key
-  rm -f "$dir/lyrics.json"
-  [ -n "$track" ] || return 0
-  q=$(jq -rn --arg q "$track" '$q | @uri')
-  res=$(subsonic search3 "query=$q&songCount=20&albumCount=0&artistCount=0") || {
-    echo "platine: navidrome unreachable" >&2
-    return 0
-  }
-  song=$(jq -c --arg t "$track" --arg a "$album" '
-    (.["subsonic-response"].searchResult3.song // []) as $s
-    | ($s | map(select(.title == $t and .album == $a))) + ($s | map(select(.title == $t))) | first // empty
-  ' <<<"$res")
-  [ -n "$song" ] || return 0
-  sid=$(jq -r '.id' <<<"$song")
-  [[ $sid =~ ^[A-Za-z0-9_-]{1,64}$ ]] || return 0
+  local song=$1 sid=$2 lyr
   lyr=$(subsonic getLyricsBySongId "id=$sid") || lyr='{}'
-  # Untrusted text again: same cleaning, lines capped.
-  jq -n --argjson s "$song" --argjson l "$lyr" '
-    def clean: gsub("[\u0000-\u001f\u007f‪-‮⁦-⁩]"; "") | .[0:200];
+  jq -n --argjson s "$song" --argjson l "$lyr" "$clean"'
     (($l["subsonic-response"].lyricsList.structuredLyrics) // []) as $all
     | ((($all | map(select(.synced)) | first) // ($all | first)) // {}) as $ly
     | {track_no: $s.track, disc: $s.discNumber, suffix: (($s.suffix // "") | clean), rate: $s.samplingRate,
        bits: $s.bitDepth, synced: ($ly.synced // false),
-       lines: ((($ly.line // [])[0:400]) | map({t: ((.start // 0) / 1000), text: ((.value // "") | clean)}))}
+       lines: ((($ly.line // [])[0:400]) | map({t: ((.start // 0) / 1000), text: ((.value // "") | .[0:200] | clean)}))}
   ' >"$dir/lyrics.json.tmp" && mv "$dir/lyrics.json.tmp" "$dir/lyrics.json"
 }
-meta() { playerctl --player=Feishin metadata "$1" 2>/dev/null || true; }
 
+# The player: the one playing, else platine-player (mpv), else Feishin until it goes.
+player() {
+  local p
+  for p in mpv Feishin; do
+    [ "$(playerctl --player=$p status 2>/dev/null)" = Playing ] && { echo $p; return; }
+  done
+  playerctl --player=mpv status >/dev/null 2>&1 && echo mpv || echo Feishin
+}
+players=mpv
+meta() { playerctl --player="$players" metadata "$1" 2>/dev/null || true; }
+
+# A cover file is an image or nothing: JPEG, PNG or WebP by their first bytes.
+is_image() {
+  case $(head -c 12 "$1" | od -An -tx1 | tr -d ' \n') in
+    ffd8ff* | 89504e47* | 52494646????????57454250) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Scrobbling for mpv (Feishin scrobbles itself), as Last.fm counts it: "now playing" at the start,
+# the listen once half the track or 4 minutes have played; tracks under 30 s are not counted.
+# mpv's position is the time listened, pauses excluded. A new track cancels the pending listen.
+scrobble_pid=""
+scrobble() {
+  local sid=$1 duration=$2 need pos
+  [ -n "$scrobble_pid" ] && kill "$scrobble_pid" 2>/dev/null
+  scrobble_pid=""
+  [ "$players" = mpv ] || return 0
+  (
+    subsonic scrobble "id=$sid&submission=false" >/dev/null || true
+    [ "$duration" -ge 30 ] || exit 0
+    need=$((duration / 2 < 240 ? duration / 2 : 240))
+    while sleep 5; do
+      pos=$(playerctl --player=mpv position 2>/dev/null) || continue
+      if [ "${pos%.*}" -ge "$need" ]; then
+        subsonic scrobble "id=$sid&submission=true&time=$(date +%s)000" >/dev/null ||
+          echo "platine: scrobble failed" >&2
+        exit 0
+      fi
+    done
+  ) </dev/null &
+  scrobble_pid=$!
+}
+
+last_sid="" song="" path="" details_sid=""
 handle() {
-  local album artist track status match id cover path
-  album=$(meta xesam:album)
-  artist=$(meta xesam:albumArtist)
-  track=$(meta xesam:title)
-  status=$(playerctl --player=Feishin status 2>/dev/null || true)
-  [ -n "$album" ] || return 0
-  refresh_albums
-  [ -s "$albums" ] || return 0
-  match=$(jq -c --arg album "$album" --arg artist "$artist" '
-    (map(select(.name == $album and .artist == $artist)) + map(select(.name == $album))) | first // empty
-  ' "$albums")
-  if [ -z "$match" ]; then
-    refresh_albums force
-    echo "platine: album not in albums.json" >&2
-    return 0
+  local tid sid status album_id cover_id url
+  players=$(player)
+  tid=$(meta mpris:trackid)
+  tid=${tid//\'/}
+  sid=${tid##*/}
+  # mpv plays Navidrome stream URLs: the song id is their id parameter. Only the id is kept; the
+  # URL also carries the token and is neither logged nor written anywhere.
+  url=$(meta xesam:url)
+  if [[ $url == "$nd"/rest/stream\?* ]]; then
+    sid=${url#*[?&]id=}
+    sid=${sid%%&*}
   fi
-  id=$(jq -r '.id' <<<"$match")
-  cover=$(jq -r '.cover // empty' <<<"$match")
-  [[ $id =~ ^[A-Za-z0-9]{1,40}$ ]] || return 0
-  [[ $cover =~ ^al-[A-Za-z0-9]{1,40}_[0-9a-f]{1,32}$ ]] || cover=""
-  path=""
-  if [ -n "$cover" ]; then
-    # 1200 px covers (wall /h/): the lock, greeter and feuille show them large.
-    path=$covers/$cover.h.jpg
-    if [ ! -s "$path" ]; then
-      if curl --fail -sS --proto '=https' --max-redirs 0 --max-time 10 --max-filesize 6000000 \
-        -o "$path.tmp" -- "https://wall.int.abe.lc/wall/h/$cover.jpg"; then
-        mv "$path.tmp" "$path"
-      else
-        rm -f "$path.tmp"
-        echo "platine: cover unreachable" >&2
-        path=""
+  url=""
+  status=$(playerctl --player="$players" status 2>/dev/null || true)
+  [[ $sid =~ ^[A-Za-z0-9_-]{1,64}$ ]] || return 0
+  if [ "$sid" != "$last_sid" ]; then
+    song=$(subsonic getSong "id=$sid") || {
+      echo "platine: navidrome unreachable" >&2
+      return 0
+    }
+    song=$(jq -c '.["subsonic-response"].song // empty' <<<"$song")
+    [ -n "$song" ] || return 0
+    last_sid=$sid
+    scrobble "$sid" "$(jq -r '.duration // 0 | floor' <<<"$song")"
+    rm -f "$dir/lyrics.json"
+    album_id=$(jq -r '.albumId // ""' <<<"$song")
+    # The album's cover, not the song's: songs with embedded art each have their own coverArt
+    # id, and the wallpaper would redo its transition (and reload) on every track of an album.
+    # Navidrome serves an album's cover from its id; the song's own is the fallback.
+    cover_id=$album_id
+    [ -n "$cover_id" ] || cover_id=$(jq -r '.coverArt // ""' <<<"$song")
+    [[ $album_id =~ ^[A-Za-z0-9_-]{1,64}$ ]] || album_id=""
+    [[ $cover_id =~ ^[A-Za-z0-9_-]{1,96}$ ]] || cover_id=""
+    path=""
+    if [ -n "$cover_id" ]; then
+      # 1200 px: the lock, greeter and feuille show it large.
+      path=$covers/$cover_id.img
+      if [ ! -s "$path" ]; then
+        if subsonic getCoverArt "id=$cover_id&size=1200" >"$path.tmp" && is_image "$path.tmp"; then
+          mv "$path.tmp" "$path"
+        else
+          rm -f "$path.tmp"
+          echo "platine: cover unreachable" >&2
+          path=""
+        fi
       fi
     fi
+    # Keep the 20 most recent covers: they weigh up to ~2 MB and this is RAM (tmpfs).
+    find "$covers" -name '*.img' -printf '%T@ %p\n' | sort -rn | tail -n +21 | cut -d' ' -f2- | xargs -r rm -f
   fi
-  # Keep the 20 most recent covers: 1200 px ones weigh ~2 MB and this is RAM (tmpfs).
-  find "$covers" -name '*.jpg' -printf '%T@ %p\n' | sort -rn | tail -n +21 | cut -d' ' -f2- | xargs -r rm -f
-  # Tag text is untrusted: jq strips control and bidi characters and caps the length.
-  jq -n --argjson m "$match" --arg track "$track" --arg status "$status" --arg cover "$path" '
-    def clean: gsub("[\u0000-\u001f\u007f‪-‮⁦-⁩]"; "") | .[0:120];
-    {album_id: $m.id, cover: $cover, album: ($m.name | clean), artist: ($m.artist | clean),
-     year: $m.year, track: ($track | clean), status: ($status | clean)}
-  ' >"$dir/now.json.tmp"
-  mv "$dir/now.json.tmp" "$dir/now.json"
-  details "$artist" "$album" "$track"
+  jq -n --argjson s "$song" --arg status "$status" --arg cover "$path" "$clean"'
+    {song_id: ($s.id // ""), album_id: ($s.albumId // ""), cover: $cover, album: (($s.album // "") | clean),
+     artist: (($s.displayAlbumArtist // $s.albumArtist // $s.artist // "") | clean),
+     year: $s.year, track: (($s.title // "") | clean), status: ($status | clean)}
+  ' >"$dir/now.json.tmp" && mv "$dir/now.json.tmp" "$dir/now.json"
+  # Lyrics after now.json: the wallpaper and the fil must not wait for them.
+  [ "$sid" != "$details_sid" ] && details_sid=$sid && details "$song" "$sid"
+  refresh_albums
   # The greeter (another user) shows the last album: album fields only, never the track.
   greeter=/var/lib/platine-greeter
   if [ -w "$greeter" ]; then
@@ -133,10 +169,13 @@ if [ ! -e "$dir/now.json" ] && [ -s "$greeter/last.json" ] && [ -s "$greeter/cov
     "$greeter/last.json" >"$dir/now.json.tmp" && mv "$dir/now.json.tmp" "$dir/now.json"
 fi
 
+refresh_albums
 handle
 # Debounce: a burst of track changes (fast "next") yields a single handle.
-playerctl --player=Feishin --follow metadata --format '{{mpris:trackid}} {{status}}' |
+# Both players' events; handle picks the one to follow each time.
+playerctl --all-players --follow metadata --format '{{mpris:trackid}} {{status}}' |
   while read -r _; do
-    while read -r -t 0.8 _; do :; done
-    handle
+    while read -r -t 0.25 _; do :; done
+    # One bad track must not end the loop (errexit is off inside a function called with ||).
+    handle || echo "platine: track skipped" >&2
   done

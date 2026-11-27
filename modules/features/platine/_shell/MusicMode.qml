@@ -3,9 +3,12 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import QtQuick
+import QtQuick.Effects
 import NixInfo
+import "Player.js" as Player
+import "Curves.js" as Curves
 
-// Music mode (Super+P): the playing record as a reader. Cover and liner notes on the left,
+// Music mode (Super+P): the playing album as a reader. Cover and liner notes on the left,
 // synced lyrics on the right (from Navidrome, written by the follower to lyrics.json), both
 // stereo channels at the bottom, which are also the seek bar. While open it takes the keyboard:
 // Space, arrows (10 s), N/P, Escape. Clicking a lyric line or the channels seeks there.
@@ -16,11 +19,14 @@ PanelWindow {
     property string veil: "#" + NixInfo.palette.bg0
     property bool calm: false
     property bool shown: false
+    signal navigate(string page)
 
     readonly property color fg: "#" + NixInfo.palette.fg
     readonly property color dim: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.6)
     readonly property string sans: "Hanken Grotesk"
     readonly property string mono: "IBM Plex Mono"
+    // The human voice: what is said or sung, beside the grotesque that structures.
+    readonly property string serif: "IBM Plex Serif"
     readonly property real u: height / 1200
     readonly property int nBars: 96
 
@@ -35,17 +41,41 @@ PanelWindow {
         right: true
     }
     color: "transparent"
-    visible: shown || page.opacity > 0
-    onShownChanged: if (shown) keys.forceActiveFocus()
+    visible: shown || page.opacity > 0 || pull > 0
 
-    IpcHandler {
-        target: "music"
-        function toggle(): void {
-            mode.shown = !mode.shown;
+    // Opening, three gestures in a row: the house lights go down (the page fades in, out of
+    // focus), the sleeve is pulled from the crate on the left, and the text comes into focus.
+    readonly property real sleeveX: 110 * u
+    readonly property real sleeveY: 110 * u
+    readonly property real sleeveW: 640 * u
+    property real pull: shown ? 1 : 0
+    Behavior on pull {
+        id: pullB
+        SequentialAnimation {
+            PauseAnimation { duration: mode.calm || !(pullB.targetValue > 0.5) ? 0 : 120 }
+            NumberAnimation {
+                duration: mode.calm ? 0 : ((pullB.targetValue > 0.5) ? Curves.sheetMs : Curves.leaveMs)
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Curves.springCurve
+            }
         }
     }
+    property real blurIn: shown ? 0 : 1
+    Behavior on blurIn {
+        id: blurB
+        SequentialAnimation {
+            PauseAnimation { duration: mode.calm || !(blurB.targetValue < 0.5) ? 0 : 200 }
+            NumberAnimation {
+                duration: mode.calm ? 0 : 380
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Curves.springCurve
+            }
+        }
+    }
+    onShownChanged: if (shown) keys.forceActiveFocus()
 
-    readonly property var player: Mpris.players.values.find(p => p.dbusName === "org.mpris.MediaPlayer2.Feishin") ?? null
+
+    readonly property var player: Player.pick(Mpris.players.values)
     readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
     readonly property real length: player ? player.length : 0
     readonly property real position: player ? player.position : 0
@@ -67,6 +97,59 @@ PanelWindow {
     }
 
     // Lyrics and file details, written by the follower for the current track.
+    // The queue, from platine-nd's mirror (no URLs): Q switches the right column between the
+    // lyrics and the queue. In the queue: j/k choose, Enter plays, x removes, J/K move, g/G ends.
+    property bool showQueue: false
+    property var queue: []
+    property int queueSel: 0
+    readonly property int queueCurrent: queue.findIndex(e => e.id === now.song_id)
+    onShowQueueChanged: if (showQueue) queueSel = Math.max(0, queueCurrent)
+    FileView {
+        path: NixInfo.runtime + "/queue.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                mode.queue = JSON.parse(text());
+            } catch (e) {
+                mode.queue = [];
+            }
+        }
+        onLoadFailed: mode.queue = []
+    }
+    function nd(args) {
+        Quickshell.execDetached([NixInfo.nd].concat(args));
+    }
+    function queueKey(event) {
+        const n = queue.length, i = queueSel, shift = event.modifiers & Qt.ShiftModifier;
+        if (n === 0)
+            return false;
+        if (event.key === Qt.Key_J && shift) {
+            if (i < n - 1) {
+                nd(["move", String(i), "d"]);
+                queueSel = i + 1;
+            }
+        } else if (event.key === Qt.Key_K && shift) {
+            if (i > 0) {
+                nd(["move", String(i), "u"]);
+                queueSel = i - 1;
+            }
+        } else if (event.key === Qt.Key_J || event.key === Qt.Key_Down)
+            queueSel = Math.min(n - 1, i + 1);
+        else if (event.key === Qt.Key_K || event.key === Qt.Key_Up)
+            queueSel = Math.max(0, i - 1);
+        else if (event.key === Qt.Key_G)
+            queueSel = shift ? n - 1 : 0;
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+            nd(["jump", String(i)]);
+        else if (event.key === Qt.Key_X || event.key === Qt.Key_Delete) {
+            nd(["remove", String(i)]);
+            queueSel = Math.max(0, Math.min(i, n - 2));
+        } else
+            return false;
+        return true;
+    }
+
     property var details: ({})
     FileView {
         path: NixInfo.runtime + "/lyrics.json"
@@ -121,10 +204,20 @@ PanelWindow {
         anchors.fill: parent
         opacity: mode.shown ? 1 : 0
         Behavior on opacity {
+        id: opacityB
             NumberAnimation {
-                duration: mode.calm ? 0 : 220
-                easing.type: Easing.OutCubic
+                duration: mode.calm ? 0 : ((opacityB.targetValue > 0.5) ? 300 : Curves.leaveMs)
+                // Opening: the house lights going down (InQuad); closing: the shared leave curve.
+                easing.type: (opacityB.targetValue > 0.5) ? Easing.InQuad : Easing.Bezier
+                easing.bezierCurve: Curves.springCurve
             }
+        }
+        // Out of focus while the lights go down, then sharp (the sleeve is drawn above, sharp).
+        layer.enabled: mode.blurIn > 0
+        layer.effect: MultiEffect {
+            blurEnabled: true
+            blurMax: 48
+            blur: mode.blurIn
         }
 
         Item {
@@ -133,9 +226,16 @@ PanelWindow {
             Keys.onPressed: event => {
                 const p = mode.player;
                 if (event.key === Qt.Key_Escape)
-                    mode.shown = false;
+                    mode.navigate("");
+                else if (event.key === Qt.Key_Tab || event.key === Qt.Key_1)
+                    mode.navigate("home");
+                else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_2)
+                    mode.navigate("library");
                 else if (!p)
                     return;
+                else if (event.key === Qt.Key_Q)
+                    mode.showQueue = !mode.showQueue;
+                else if (mode.showQueue && mode.queueKey(event)) {}
                 else if (event.key === Qt.Key_Space && p.canTogglePlaying)
                     p.togglePlaying();
                 else if (event.key === Qt.Key_Left)
@@ -163,35 +263,22 @@ PanelWindow {
         }
 
         // Left: cover and liner notes.
-        Image {
-            id: sleeve
-            x: 110 * mode.u
-            y: 110 * mode.u
-            width: 640 * mode.u
-            height: width
-            source: mode.now.cover ? "file://" + mode.now.cover : ""
-            sourceSize: Qt.size(1200, 1200)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-        }
         PlainText {
-            x: sleeve.x + 4 * mode.u
-            y: sleeve.y + sleeve.height + 50 * mode.u
-            width: sleeve.width
+            x: mode.sleeveX + 4 * mode.u
+            y: mode.sleeveY + mode.sleeveW + 50 * mode.u
+            width: mode.sleeveW
             text: [mode.now.artist, mode.now.album, mode.now.year].filter(x => x).join("  ·  ")
             elide: Text.ElideRight
             color: mode.dim
-            font.family: mode.sans
-            font.weight: Font.Bold
-            font.pixelSize: 16 * mode.u
-            font.letterSpacing: 3.5 * mode.u
-            font.capitalization: Font.AllUppercase
+            font.family: mode.serif
+            font.italic: true
+            font.pixelSize: 24 * mode.u
         }
         PlainText {
             id: title
-            x: sleeve.x
-            y: sleeve.y + sleeve.height + 84 * mode.u
-            width: sleeve.width + 60 * mode.u
+            x: mode.sleeveX
+            y: mode.sleeveY + mode.sleeveW + 84 * mode.u
+            width: mode.sleeveW + 60 * mode.u
             text: mode.now.track || "à l'arrêt"
             elide: Text.ElideRight
             fontSizeMode: Text.HorizontalFit
@@ -203,7 +290,7 @@ PanelWindow {
             font.letterSpacing: -2 * mode.u
         }
         PlainText {
-            x: sleeve.x + 4 * mode.u
+            x: mode.sleeveX + 4 * mode.u
             y: title.y + title.height + 14 * mode.u
             text: {
                 const d = mode.details, parts = [];
@@ -222,7 +309,7 @@ PanelWindow {
         PlainText {
             x: 900 * mode.u
             y: 110 * mode.u
-            text: "paroles"
+            text: mode.showQueue ? "file  ·  j k  entrée  x  J K" : "paroles  ·  q  la file"
             color: mode.dim
             font.family: mode.sans
             font.weight: Font.Bold
@@ -233,7 +320,7 @@ PanelWindow {
         PlainText {
             x: 900 * mode.u
             y: 160 * mode.u
-            visible: mode.lines.length === 0
+            visible: mode.lines.length === 0 && !mode.showQueue
             text: "pas de paroles pour ce morceau"
             color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.35)
             font.family: mode.sans
@@ -242,6 +329,7 @@ PanelWindow {
         }
         ListView {
             id: lyrics
+            visible: !mode.showQueue
             x: 900 * mode.u
             y: 160 * mode.u
             width: parent.width - x - 110 * mode.u
@@ -255,6 +343,8 @@ PanelWindow {
             preferredHighlightBegin: height / 3
             preferredHighlightEnd: height / 3 + 60 * mode.u
             highlightMoveDuration: mode.calm ? 0 : 400
+            // ApplyRange only scrolls to keep a highlight in range: an empty one, then.
+            highlight: Item {}
             delegate: PlainText {
                 id: line
                 required property var modelData
@@ -263,8 +353,9 @@ PanelWindow {
                 text: modelData.text
                 wrapMode: Text.Wrap
                 color: !mode.synced || index === mode.current ? mode.fg : index < mode.current ? Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.45) : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.28)
-                font.family: mode.sans
-                font.weight: Font.Bold
+                font.family: mode.serif
+                font.italic: true
+                font.weight: Font.Medium
                 font.pixelSize: 40 * mode.u
                 Behavior on color {
                     ColorAnimation {
@@ -280,6 +371,76 @@ PanelWindow {
             }
         }
 
+        ListView {
+            id: queueView
+            visible: mode.showQueue
+            x: 900 * mode.u
+            y: 160 * mode.u
+            width: parent.width - x - 110 * mode.u
+            height: 640 * mode.u
+            clip: true
+            model: mode.queue
+            currentIndex: mode.queueSel
+            highlightRangeMode: ListView.ApplyRange
+            preferredHighlightBegin: height / 3
+            preferredHighlightEnd: height / 3 + 60 * mode.u
+            highlightMoveDuration: mode.calm ? 0 : 300
+            highlight: Item {}
+            delegate: Item {
+                id: entry
+                required property var modelData
+                required property int index
+                readonly property bool sel: index === mode.queueSel
+                readonly property bool playing: index === mode.queueCurrent
+                width: queueView.width
+                height: 64 * mode.u
+                // The playing one carries a piece of fil; the chosen one is in full white.
+                Rectangle {
+                    visible: entry.playing
+                    x: 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18 * mode.u
+                    height: 4 * mode.u
+                    color: mode.accent
+                }
+                Column {
+                    x: 34 * mode.u
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - x
+                    PlainText {
+                        width: parent.width
+                        text: entry.modelData.title
+                        elide: Text.ElideRight
+                        color: entry.sel ? mode.fg : entry.index < mode.queueCurrent ? Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.3) : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.55)
+                        font.family: mode.sans
+                        font.weight: Font.Bold
+                        font.pixelSize: 30 * mode.u
+                    }
+                    PlainText {
+                        width: parent.width
+                        text: [entry.modelData.artist, mode.clock(entry.modelData.duration)].filter(x => x).join("  ·  ")
+                        elide: Text.ElideRight
+                        color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, entry.sel ? 0.6 : 0.35)
+                        font.family: mode.serif
+                        font.italic: true
+                        font.pixelSize: 18 * mode.u
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: mode.queueSel = entry.index
+                    onDoubleClicked: mode.nd(["jump", String(entry.index)])
+                }
+            }
+        }
+
+        PlayerNav {
+            anchors.right: parent.right
+            anchors.rightMargin: 110 * mode.u
+            y: 56 * mode.u
+            u: mode.u
+            current: "playing"
+        }
         // Bottom: both channels, the played part in the accent; click to seek.
         PlainText {
             anchors.right: parent.right
@@ -340,6 +501,24 @@ PanelWindow {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: mouse => mode.seek(mouse.x / width * mode.length)
             }
+        }
+    }
+
+    // The sleeve, above the page (sharp while the page comes into focus): pulled in from the left
+    // edge like a record taken out of the crate.
+    Item {
+        id: crate
+        readonly property real away: (1 - mode.pull) * (mode.sleeveX + mode.sleeveW + 60 * mode.u)
+        visible: mode.pull > 0
+        x: mode.sleeveX - away
+        y: mode.sleeveY
+        width: mode.sleeveW
+        height: mode.sleeveW
+        Sleeve {
+            anchors.fill: parent
+            source: mode.now.cover ? "file://" + mode.now.cover : ""
+            sourceSize: Qt.size(1200, 1200)
+            name: mode.now.album || ""
         }
     }
 }

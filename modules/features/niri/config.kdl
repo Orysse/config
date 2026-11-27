@@ -101,7 +101,7 @@ binds {
     Mod+Return { spawn "kitty"; }
     Mod+D hotkey-overlay-title="Lancer" { spawn "@quickshell@" "ipc" "call" "launcher" "toggle"; }
     Mod+Q repeat=false { close-window; }
-    Mod+Shift+E { quit; }
+    Mod+Shift+E hotkey-overlay-title="Session" { spawn "@quickshell@" "ipc" "call" "session" "toggle"; }
     // Allowed when locked: relocks with a fresh shell if the old one died while locked.
     Mod+X hotkey-overlay-title="Verrouiller" allow-when-locked=true { spawn "@quickshell@" "ipc" "call" "lock" "lock"; }
     // Fallback lock if the shell is down.
@@ -116,9 +116,9 @@ binds {
     // Menus
     Mod+Shift+P hotkey-overlay-title="Nommer l'espace" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "name"; }
     Mod+V hotkey-overlay-title="Presse-papiers" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "clip"; }
-    Mod+M hotkey-overlay-title="Albums" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "albums"; }
+    Mod+M hotkey-overlay-title="Lecteur" { spawn "@quickshell@" "ipc" "call" "player" "open" "home"; }
     Mod+B hotkey-overlay-title="Feuille" { spawn "@quickshell@" "ipc" "call" "feuille" "toggle"; }
-    Mod+P hotkey-overlay-title="Mode musique" { spawn "@quickshell@" "ipc" "call" "music" "toggle"; }
+    Mod+P hotkey-overlay-title="Écoute" { spawn "@quickshell@" "ipc" "call" "player" "open" "playing"; }
     Mod+Shift+B hotkey-overlay-title="Mode calme" { spawn "@quickshell@" "ipc" "call" "calm" "toggle"; }
 
     // Navigation
@@ -140,15 +140,15 @@ binds {
     Mod+Shift+V { toggle-window-floating; }
 
     // Workspaces
-    Mod+1 { focus-workspace 1; }
-    Mod+2 { focus-workspace 2; }
-    Mod+3 { focus-workspace 3; }
-    Mod+4 { focus-workspace 4; }
-    Mod+5 { focus-workspace 5; }
-    Mod+6 { focus-workspace 6; }
-    Mod+7 { focus-workspace 7; }
-    Mod+8 { focus-workspace 8; }
-    Mod+9 { focus-workspace 9; }
+    Mod+1 { spawn-sh "niri msg action focus-workspace 1; @quickshell@ ipc call player close"; }
+    Mod+2 { spawn-sh "niri msg action focus-workspace 2; @quickshell@ ipc call player close"; }
+    Mod+3 { spawn-sh "niri msg action focus-workspace 3; @quickshell@ ipc call player close"; }
+    Mod+4 { spawn-sh "niri msg action focus-workspace 4; @quickshell@ ipc call player close"; }
+    Mod+5 { spawn-sh "niri msg action focus-workspace 5; @quickshell@ ipc call player close"; }
+    Mod+6 { spawn-sh "niri msg action focus-workspace 6; @quickshell@ ipc call player close"; }
+    Mod+7 { spawn-sh "niri msg action focus-workspace 7; @quickshell@ ipc call player close"; }
+    Mod+8 { spawn-sh "niri msg action focus-workspace 8; @quickshell@ ipc call player close"; }
+    Mod+9 { spawn-sh "niri msg action focus-workspace 9; @quickshell@ ipc call player close"; }
     Mod+Shift+1 { move-column-to-workspace 1; }
     Mod+Shift+2 { move-column-to-workspace 2; }
     Mod+Shift+3 { move-column-to-workspace 3; }
