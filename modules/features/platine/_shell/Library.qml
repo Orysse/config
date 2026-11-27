@@ -49,7 +49,11 @@ PanelWindow {
     // Where to land: what plays (default) or an album asked for (openAlbum, from the home).
     property var target: ({})
     function openAlbum(a) {
-        target = { artist: a.artist, artistId: a.artistId, album: a.id, song: "" };
+        openTarget({ artist: a.artist, artistId: a.artistId, album: a.id, song: "" });
+    }
+    // Any place: an artist, its album, a song of it (from the home or the search).
+    function openTarget(t) {
+        target = t;
         filters = ["", "", ""];
         seekNow = true;
         if (artists.length > 0)
@@ -314,6 +318,8 @@ PanelWindow {
                         return;
                 } else if (k === Qt.Key_Escape)
                     lib.navigate("");
+                else if (k === Qt.Key_Question)
+                    lib.navigate("search");
                 else if (k === Qt.Key_Tab || k === Qt.Key_3)
                     lib.navigate("playing");
                 else if (k === Qt.Key_Backtab || k === Qt.Key_1)

@@ -174,9 +174,24 @@ ShellRoot {
             } catch (e) {}
         }
     }
-    // The player: three pages, one open at a time (Super+M home, Super+P listening).
-    // quickshell ipc call player open <home|library|playing>   (the open page again closes it)
+    // AutoDJ (platine-nd autodj): the queue tops itself up with songs close to the current one.
+    property bool autodj: false
+    FileView {
+        path: NixInfo.runtime + "/autodj"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: shell.autodj = text().trim() === "on"
+    }
+    function toggleAutodj() {
+        Quickshell.execDetached([NixInfo.nd, "autodj", "toggle"]);
+    }
+    // The player: three pages and the search (?), one open at a time (Super+M home, Super+P listening).
+    // quickshell ipc call player open <home|library|playing|search>   (the open page again closes it)
     property string playerPage: ""
+    // The page the search goes back to.
+    property string lastPage: "home"
+    onPlayerPageChanged: if (playerPage !== "" && playerPage !== "search")
+        lastPage = playerPage
     // Entering and leaving it laps the screen like a workspace jump (down in, up out).
     signal playerLap(bool goingDown)
     property bool playerOpen: playerPage !== ""
@@ -184,7 +199,7 @@ ShellRoot {
     IpcHandler {
         target: "player"
         function open(page: string): void {
-            if (["home", "library", "playing"].indexOf(page) < 0)
+            if (["home", "library", "playing", "search"].indexOf(page) < 0)
                 return;
             shell.playerPage = shell.playerPage === page ? "" : page;
         }
@@ -205,6 +220,19 @@ ShellRoot {
             shell.playerPage = "library";
         }
     }
+    Search {
+        screen: Quickshell.screens[0]
+        now: shell.now
+        accent: shell.accent
+        calm: shell.calm
+        shown: shell.playerPage === "search"
+        back: shell.lastPage
+        onNavigate: page => shell.playerPage = page
+        onOpenTarget: target => {
+            library.openTarget(target);
+            shell.playerPage = "library";
+        }
+    }
     Library {
         id: library
         screen: Quickshell.screens[0]
@@ -221,6 +249,8 @@ ShellRoot {
         veil: shell.veil
         calm: shell.calm
         shown: shell.playerPage === "playing"
+        autodj: shell.autodj
+        onToggleAutodj: shell.toggleAutodj()
         onNavigate: page => shell.playerPage = page
     }
     Launcher {
@@ -243,6 +273,8 @@ ShellRoot {
         now: shell.now
         accent: shell.accent
         calm: shell.calm
+        autodj: shell.autodj
+        onToggleAutodj: shell.toggleAutodj()
         workspaces: shell.rev >= 0 ? Object.values(shell.niri.workspaces).filter(w => w.output === Quickshell.screens[0].name).sort((a, b) => a.idx - b.idx) : []
     }
 }

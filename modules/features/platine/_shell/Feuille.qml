@@ -19,6 +19,8 @@ PanelWindow {
     required property string accent
     property bool calm: false
     required property var workspaces
+    property bool autodj: false
+    signal toggleAutodj
 
     readonly property color fg: "#" + NixInfo.palette.fg
     readonly property color grey: "#" + NixInfo.palette.grey
@@ -213,6 +215,8 @@ PanelWindow {
                     sheet.shown = false;
                 else if (!p)
                     return;
+                else if (event.key === Qt.Key_D)
+                    sheet.toggleAutodj();
                 else if (event.key === Qt.Key_Space && p.canTogglePlaying)
                     p.togglePlaying();
                 else if (event.key === Qt.Key_Left && p.canSeek)
@@ -365,6 +369,25 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: btn.modelData[1]()
                         }
+                    }
+                }
+                // AutoDJ switch: lit in the accent when on.
+                PlainText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "autodj"
+                    color: sheet.autodj ? sheet.accent : djPress.containsMouse ? sheet.fg : sheet.grey
+                    font.family: sheet.sans
+                    font.weight: Font.Bold
+                    font.pixelSize: 11 * sheet.u
+                    font.letterSpacing: 2 * sheet.u
+                    font.capitalization: Font.AllUppercase
+                    MouseArea {
+                        id: djPress
+                        anchors.fill: parent
+                        anchors.margins: -6 * sheet.u
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sheet.toggleAutodj()
                     }
                 }
             }

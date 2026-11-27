@@ -41,10 +41,10 @@ PanelWindow {
     }
 
     // ---------- rows ----------
-    readonly property var kinds: [["recent", "écoutés récemment"], ["newest", "ajoutés récemment"], ["frequent", "les plus écoutés"], ["random", "au hasard"], ["starred", "favoris"]]
-    property var rows: [[], [], [], [], []]
+    readonly property var kinds: [["recent", "écoutés récemment"], ["newest", "ajoutés récemment"], ["frequent", "les plus écoutés"], ["random", "au hasard"], ["starred", "favoris"], ["playlists", "playlists"]]
+    property var rows: [[], [], [], [], [], []]
     property int row: 0
-    property var col: [0, 0, 0, 0, 0]
+    property var col: [0, 0, 0, 0, 0, 0]
     function setRow(k, list) {
         const r = rows.slice();
         r[k] = list;
@@ -65,7 +65,7 @@ PanelWindow {
             }
             Process {
                 id: proc
-                command: [NixInfo.nd, "albums", home.kinds[index][0]]
+                command: home.kinds[index][0] === "playlists" ? [NixInfo.nd, "playlists"] : [NixInfo.nd, "albums", home.kinds[index][0]]
                 stdout: StdioCollector {
                     onStreamFinished: {
                         try {
@@ -79,6 +79,8 @@ PanelWindow {
         }
     }
     readonly property var album: (rows[row] || [])[col[row]] ?? null
+    // Playlists play through their own command; the other rows are albums.
+    readonly property string verb: kinds[row][0] === "playlists" ? "playlist" : "album"
     function setCol(i) {
         const c = col.slice();
         c[row] = Math.max(0, Math.min((rows[row] || []).length - 1, i));
@@ -104,6 +106,8 @@ PanelWindow {
                 const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
                 if (k === Qt.Key_Escape)
                     home.navigate("");
+                else if (k === Qt.Key_Question)
+                    home.navigate("search");
                 else if (k === Qt.Key_Tab)
                     home.navigate("library");
                 else if (k === Qt.Key_Backtab)
@@ -122,11 +126,14 @@ PanelWindow {
                     home.setCol(home.col[home.row] - 1);
                 else if (k === Qt.Key_G)
                     home.setCol(shift ? 999 : 0);
-                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && home.album)
-                    home.nd(["album", home.album.id]);
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && home.album) {
+                    // Play it and show it: staying on the home gave no sign anything happened.
+                    home.nd([home.verb, home.album.id]);
+                    home.navigate("playing");
+                }
                 else if (k === Qt.Key_A && home.album)
-                    home.nd(["album", home.album.id, "add"]);
-                else if (k === Qt.Key_O && home.album)
+                    home.nd([home.verb, home.album.id, "add"]);
+                else if (k === Qt.Key_O && home.album && home.verb === "album")
                     home.openAlbum(home.album);
                 else if (k === Qt.Key_R)
                     home.refresh();
@@ -154,7 +161,7 @@ PanelWindow {
             x: 110 * home.u
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 60 * home.u
-            text: "j k  rangée  ·  h l  album  ·  entrée  jouer  ·  a  ajouter  ·  o  ouvrir  ·  r  rafraîchir  ·  tab  pages  ·  échap"
+            text: "j k  rangée  ·  h l  album  ·  entrée  jouer  ·  a  ajouter  ·  o  ouvrir  ·  r  rafraîchir  ·  ?  chercher  ·  tab  pages  ·  échap"
             color: home.dim(0.35)
             font.family: "IBM Plex Mono"
             font.pixelSize: 15 * home.u
@@ -259,7 +266,7 @@ PanelWindow {
                                 home.row = shelf.index;
                                 home.setCol(tileItem.index);
                             }
-                            onDoubleClicked: home.nd(["album", tileItem.modelData.id])
+                            onDoubleClicked: home.nd([home.kinds[shelf.index][0] === "playlists" ? "playlist" : "album", tileItem.modelData.id])
                         }
                     }
                 }

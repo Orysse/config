@@ -19,7 +19,9 @@ PanelWindow {
     property string veil: "#" + NixInfo.palette.bg0
     property bool calm: false
     property bool shown: false
+    property bool autodj: false
     signal navigate(string page)
+    signal toggleAutodj
 
     readonly property color fg: "#" + NixInfo.palette.fg
     readonly property color dim: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.6)
@@ -150,7 +152,67 @@ PanelWindow {
         return true;
     }
 
+    // + : add the playing song to a playlist, or to a new one named on the spot. The right
+    // column lists them; j/k choose, Enter adds, Escape leaves. On "nouvelle playlist", typing
+    // names it and Enter creates it with the song.
+    property bool showLists: false
+    property var lists: []
+    property int listSel: 0
+    property string newName: ""
+    readonly property var listRows: [{ id: "", name: newName ? newName : "nouvelle playlist…", artist: newName ? "entrée  créer" : "tapez un nom" }].concat(lists)
+    function openLists() {
+        newName = "";
+        listSel = 0;
+        showQueue = false;
+        showLists = true;
+        listsProc.running = true;
+    }
+    Process {
+        id: listsProc
+        command: [NixInfo.nd, "playlists"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    mode.lists = JSON.parse(text);
+                } catch (e) {
+                    mode.lists = [];
+                }
+            }
+        }
+    }
+    function listsKey(event) {
+        const k = event.key, n = listRows.length, ctrl = event.modifiers & Qt.ControlModifier;
+        if (k === Qt.Key_Escape)
+            showLists = false;
+        else if (k === Qt.Key_Down || (k === Qt.Key_J && (listSel > 0 || ctrl)))
+            listSel = Math.min(n - 1, listSel + 1);
+        else if (k === Qt.Key_Up || (k === Qt.Key_K && (listSel > 0 || ctrl)))
+            listSel = Math.max(0, listSel - 1);
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            if (listSel === 0 && !newName.trim())
+                return true;
+            nd(listSel === 0 ? ["playlist-new", now.song_id, newName.trim()] : ["playlist-add", listRows[listSel].id, now.song_id]);
+            showLists = false;
+        } else if (listSel === 0 && k === Qt.Key_Backspace)
+            newName = newName.slice(0, -1);
+        else if (listSel === 0 && !ctrl && event.text.length > 0 && event.text >= " ")
+            newName = (newName + event.text).slice(0, 80);
+        else
+            return false;
+        return true;
+    }
+
     property var details: ({})
+    // Favourite: now.json says it when the track starts; s flips it here at once (the follower
+    // only rereads the song on the next track).
+    property var stars: ({})
+    readonly property bool starred: now.song_id in stars ? stars[now.song_id] : !!now.starred
+    function toggleStar() {
+        const id = now.song_id, on = !starred, s = Object.assign({}, stars);
+        s[id] = on;
+        stars = s;
+        Quickshell.execDetached([NixInfo.nd, on ? "star" : "unstar", id]);
+    }
     FileView {
         path: NixInfo.runtime + "/lyrics.json"
         watchChanges: true
@@ -225,16 +287,27 @@ PanelWindow {
             focus: true
             Keys.onPressed: event => {
                 const p = mode.player;
-                if (event.key === Qt.Key_Escape)
+                if (mode.showLists && mode.listsKey(event)) {}
+                else if (event.key === Qt.Key_Escape)
                     mode.navigate("");
+                else if (event.key === Qt.Key_Question)
+                    mode.navigate("search");
                 else if (event.key === Qt.Key_Tab || event.key === Qt.Key_1)
                     mode.navigate("home");
                 else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_2)
                     mode.navigate("library");
                 else if (!p)
                     return;
-                else if (event.key === Qt.Key_Q)
+                else if (event.key === Qt.Key_Q) {
+                    mode.showLists = false;
                     mode.showQueue = !mode.showQueue;
+                }
+                else if (event.key === Qt.Key_Plus && mode.now.song_id)
+                    mode.openLists();
+                else if (event.key === Qt.Key_D)
+                    mode.toggleAutodj();
+                else if (event.key === Qt.Key_S && mode.now.song_id)
+                    mode.toggleStar();
                 else if (mode.showQueue && mode.queueKey(event)) {}
                 else if (event.key === Qt.Key_Space && p.canTogglePlaying)
                     p.togglePlaying();
@@ -303,13 +376,25 @@ PanelWindow {
             color: mode.dim
             font.family: mode.mono
             font.pixelSize: 18 * mode.u
+            PlainText {
+                x: parent.width + (parent.text ? 24 : 0) * mode.u
+                visible: mode.starred
+                text: "favori"
+                color: mode.accent
+                font.family: mode.sans
+                font.weight: Font.Bold
+                font.pixelSize: 14 * mode.u
+                font.letterSpacing: 3 * mode.u
+                font.capitalization: Font.AllUppercase
+                anchors.baseline: parent.baseline
+            }
         }
 
         // Right: lyrics, the current line lit and kept a third of the way down.
         PlainText {
             x: 900 * mode.u
             y: 110 * mode.u
-            text: mode.showQueue ? "file  ·  j k  entrée  x  J K" : "paroles  ·  q  la file"
+            text: mode.showLists ? "playlists  ·  j k  entrée  ajouter  ·  échap" : (mode.showQueue ? "file  ·  j k  entrée  x  J K" : "paroles  ·  q  la file") + "  ·  +  playlist  ·  s  favori  ·  d  autodj " + (mode.autodj ? "oui" : "non")
             color: mode.dim
             font.family: mode.sans
             font.weight: Font.Bold
@@ -320,7 +405,7 @@ PanelWindow {
         PlainText {
             x: 900 * mode.u
             y: 160 * mode.u
-            visible: mode.lines.length === 0 && !mode.showQueue
+            visible: mode.lines.length === 0 && !mode.showQueue && !mode.showLists
             text: "pas de paroles pour ce morceau"
             color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.35)
             font.family: mode.sans
@@ -329,7 +414,7 @@ PanelWindow {
         }
         ListView {
             id: lyrics
-            visible: !mode.showQueue
+            visible: !mode.showQueue && !mode.showLists
             x: 900 * mode.u
             y: 160 * mode.u
             width: parent.width - x - 110 * mode.u
@@ -371,9 +456,67 @@ PanelWindow {
             }
         }
 
+        // The playlists (+), in the queue's style; the first row is a new one, named as typed.
+        ListView {
+            id: listsView
+            visible: mode.showLists
+            x: 900 * mode.u
+            y: 160 * mode.u
+            width: parent.width - x - 110 * mode.u
+            height: 640 * mode.u
+            clip: true
+            interactive: false
+            model: mode.listRows
+            currentIndex: mode.listSel
+            highlightRangeMode: ListView.ApplyRange
+            preferredHighlightBegin: height / 3
+            preferredHighlightEnd: height / 3 + 60 * mode.u
+            highlightMoveDuration: mode.calm ? 0 : 300
+            highlight: Item {}
+            delegate: Item {
+                id: plRow
+                required property var modelData
+                required property int index
+                readonly property bool sel: index === mode.listSel
+                width: listsView.width
+                height: 64 * mode.u
+                Rectangle {
+                    visible: plRow.sel
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18 * mode.u
+                    height: 4 * mode.u
+                    color: mode.accent
+                }
+                Column {
+                    x: 34 * mode.u
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - x
+                    PlainText {
+                        width: parent.width
+                        text: plRow.modelData.name
+                        elide: Text.ElideRight
+                        color: plRow.sel ? mode.fg : Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, 0.55)
+                        font.family: mode.sans
+                        font.weight: Font.Bold
+                        font.italic: plRow.index === 0 && !mode.newName
+                        font.pixelSize: 30 * mode.u
+                    }
+                    PlainText {
+                        width: parent.width
+                        text: plRow.modelData.artist
+                        elide: Text.ElideRight
+                        color: Qt.rgba(0xe0 / 255, 0xde / 255, 0xf4 / 255, plRow.sel ? 0.6 : 0.35)
+                        font.family: mode.serif
+                        font.italic: true
+                        font.pixelSize: 18 * mode.u
+                    }
+                }
+            }
+        }
+
         ListView {
             id: queueView
-            visible: mode.showQueue
+            visible: mode.showQueue && !mode.showLists
             x: 900 * mode.u
             y: 160 * mode.u
             width: parent.width - x - 110 * mode.u

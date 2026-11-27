@@ -290,6 +290,7 @@ in
           curl
           jq
           socat
+          util-linux
           findutils
           coreutils
         ];
@@ -300,6 +301,7 @@ in
         name = "platine";
         runtimeInputs = with pkgs; [
           playerctl
+          self'.packages.platine-nd
           curl
           jq
           coreutils

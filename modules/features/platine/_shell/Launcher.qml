@@ -9,7 +9,7 @@ import "Launch.js" as Launch
 // Launcher: a sheet dropping from the fil, like the feuille. The query on the left in large type,
 // matches on the right. Type, arrows or Tab, Enter; Escape closes. Modes, each on its own key:
 // apps and session actions, "=" for a sum (Super+D); clipboard history (Super+V); albums, played
-// by Feishin (Super+M); workspace name (Super+Shift+P).
+// by platine-player; workspace name (Super+Shift+P).
 // Whatever outlives the shell (apps, wl-copy, the album request) is spawned by niri: restarting
 // quickshell must not take it down.
 PanelWindow {

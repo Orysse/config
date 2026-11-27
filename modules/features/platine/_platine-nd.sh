@@ -186,6 +186,94 @@ case $cmd in
     fi | jq -c "$clean"' .[0:'"$size"'] | map({id, name: ((.name // "") | clean),
       artist: ((.artist // "") | clean), artistId: (.artistId // ""), year: (.year // 0)})'
     ;;
+  # AutoDJ: on, off, toggle, or fill (the follower calls it on each new track). When fewer than
+  # two songs follow the current one, five songs close to it are added: Navidrome's similar songs
+  # (Last.fm artists), else the artist's top songs, else random ones of its genre, else random.
+  # Neither what is queued nor the last 100 played; never the same artist twice in a row (except
+  # from the artist's top songs, which are all theirs).
+  autodj)
+    state=$dir/autodj history=$dir/history
+    case ${1:-} in
+      on | off) echo "$1" >"$state" ;;
+      toggle) if [ "$(cat "$state" 2>/dev/null)" = on ]; then echo off; else echo on; fi >"$state.tmp" && mv "$state.tmp" "$state" ;;
+      fill) ;;
+      *) exit 1 ;;
+    esac
+    # One fill at a time: the follower and a toggle may ask together.
+    exec 9>"$dir/autodj.lock"
+    flock 9
+    pos=$(mpv_get playlist-pos)
+    count=$(mpv_get playlist-count)
+    valid_index "$pos" && valid_index "$count" || exit 0
+    cur_id=$(q_read | jq -r --argjson p "$pos" '.[$p].id // ""')
+    valid_id "$cur_id" || exit 0
+    if [ "$1" = fill ] && [ "$(tail -n 1 "$history" 2>/dev/null)" != "$cur_id" ]; then
+      { tail -n 99 "$history" 2>/dev/null || true; echo "$cur_id"; } >"$history.tmp" && mv "$history.tmp" "$history"
+    fi
+    [ "$(cat "$state" 2>/dev/null)" = on ] || exit 0
+    [ $((count - pos - 1)) -lt 2 ] || exit 0
+    song=$(subsonic getSong "id=$cur_id" | jq -c '.["subsonic-response"].song // {}')
+    artist=$(jq -r '.artist // ""' <<<"$song")
+    genre=$(jq -r '.genre // ""' <<<"$song")
+    skip=$(jq -nc --argjson q "$(q_read)" --rawfile h <(cat "$history" 2>/dev/null || true) '($q | map(.id)) + ($h | split("\n"))')
+    # Each source in turn, until one leaves something after the exclusions.
+    picks='[]' src=""
+    for src in similar top genre random; do
+      vary=true
+      case $src in
+        similar) r=$(subsonic getSimilarSongs2 "id=$cur_id&count=50") || continue; sel='.similarSongs2.song' ;;
+        top) [ -n "$artist" ] || continue
+          r=$(subsonic getTopSongs "artist=$(jq -rn --arg a "$artist" '$a | @uri')&count=50") || continue
+          sel='.topSongs.song' vary=false ;;
+        genre) [ -n "$genre" ] || continue
+          r=$(subsonic getRandomSongs "size=50&genre=$(jq -rn --arg g "$genre" '$g | @uri')") || continue
+          sel='.randomSongs.song' ;;
+        random) r=$(subsonic getRandomSongs "size=50") || continue; sel='.randomSongs.song' ;;
+      esac
+      # Shuffled, then taken in order, skipping a song whose artist is the previous one's.
+      picks=$(jq -c --argjson skip "$skip" '.["subsonic-response"]'"$sel"' // [] | map(select(.id as $i | $skip | index($i) | not)) | .[]' <<<"$r" |
+        shuf | jq -sc --arg last "$artist" --argjson vary "$vary" 'reduce .[] as $s ([];
+          if length >= 5 or ($vary and ((.[-1].artist // $last) == $s.artist)) then . else . + [$s] end)')
+      [ "$(jq length <<<"$picks")" -gt 0 ] && break
+    done
+    [ "$(jq length <<<"$picks")" -gt 0 ] || exit 0
+    enqueue add <<<"$picks"
+    echo "autodj: $(jq length <<<"$picks") songs ($src)" >&2
+    ;;
+  # Search the whole library: artists, albums, songs, as one list of {kind, id, name, …}.
+  search)
+    q="$*"
+    [ -n "$q" ] && [ ${#q} -le 100 ] || { echo '[]'; exit 0; }
+    subsonic search3 "query=$(jq -rn --arg q "$q" '$q | @uri')&artistCount=5&albumCount=10&songCount=25" |
+      jq -c "$clean"' .["subsonic-response"].searchResult3 // {} |
+        ((.artist // []) | map({kind: "artist", id, name: ((.name // "") | clean), artistId: .id}))
+        + ((.album // []) | map({kind: "album", id, name: ((.name // "") | clean), artist: ((.artist // "") | clean),
+            artistId: (.artistId // ""), albumId: .id, year: (.year // 0)}))
+        + ((.song // []) | map({kind: "song", id, name: ((.title // "") | clean), artist: ((.artist // "") | clean),
+            artistId: (.artistId // ""), album: ((.album // "") | clean), albumId: (.albumId // ""), duration: (.duration // 0)}))'
+    ;;
+  # Playlists: the list, play one, add a song to one, or a new one holding a song.
+  playlists)
+    subsonic getPlaylists "" | jq -c "$clean"' [.["subsonic-response"].playlists.playlist[]?
+      | {id, name: ((.name // "") | clean), artist: "\(.songCount // 0) titres"}]'
+    ;;
+  playlist)
+    valid_id "${1:-}" || exit 1
+    subsonic getPlaylist "id=$1" | jq -c '.["subsonic-response"].playlist.entry // []' |
+      enqueue "$([ "${2:-}" = add ] && echo add || echo replace)"
+    ;;
+  playlist-add)
+    valid_id "${1:-}" && valid_id "${2:-}" || exit 1
+    subsonic updatePlaylist "playlistId=$1&songIdToAdd=$2" >/dev/null
+    ;;
+  playlist-new)
+    valid_id "${1:-}" || exit 1
+    song=$1
+    shift
+    name="$*"
+    [ -n "$name" ] && [ ${#name} -le 80 ] || exit 1
+    subsonic createPlaylist "name=$(jq -rn --arg n "$name" '$n | @uri')&songId=$song" >/dev/null
+    ;;
   star | unstar)
     valid_id "${1:-}" || exit 1
     subsonic "$cmd" "id=$1" >/dev/null

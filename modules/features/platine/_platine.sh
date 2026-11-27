@@ -1,13 +1,13 @@
-# Follows the player (mpv, or Feishin until it goes) and publishes the playing album to
-# $XDG_RUNTIME_DIR/platine, straight from
-# Navidrome: the song by its id (mpv: the stream URL; Feishin: mpris:trackid), its cover, lyrics
-# and file details,
-# and the album list for the launcher.
+# Follows platine-player (mpv) and publishes the playing album to $XDG_RUNTIME_DIR/platine,
+# straight from Navidrome: the song by its id (from the stream URL), its cover, lyrics and file
+# details, and the album list for the launcher.
 # Never decodes images and never reads the MPRIS cover URL (it carries the Subsonic token).
 dir=${XDG_RUNTIME_DIR:?}/platine
 covers=$dir/covers
 albums=$dir/albums.json
 mkdir -p "$covers"
+# AutoDJ off until switched on (platine-nd autodj); the file exists for the shell to watch.
+[ -e "$dir/autodj" ] || echo off >"$dir/autodj"
 
 # Album list for the launcher (Super+M), at most hourly: pages of 500.
 refresh_albums() {
@@ -46,16 +46,7 @@ details() {
   ' >"$dir/lyrics.json.tmp" && mv "$dir/lyrics.json.tmp" "$dir/lyrics.json"
 }
 
-# The player: the one playing, else platine-player (mpv), else Feishin until it goes.
-player() {
-  local p
-  for p in mpv Feishin; do
-    [ "$(playerctl --player=$p status 2>/dev/null)" = Playing ] && { echo $p; return; }
-  done
-  playerctl --player=mpv status >/dev/null 2>&1 && echo mpv || echo Feishin
-}
-players=mpv
-meta() { playerctl --player="$players" metadata "$1" 2>/dev/null || true; }
+meta() { playerctl --player=mpv metadata "$1" 2>/dev/null || true; }
 
 # A cover file is an image or nothing: JPEG, PNG or WebP by their first bytes.
 is_image() {
@@ -65,7 +56,7 @@ is_image() {
   esac
 }
 
-# Scrobbling for mpv (Feishin scrobbles itself), as Last.fm counts it: "now playing" at the start,
+# Scrobbling, as Last.fm counts it: "now playing" at the start,
 # the listen once half the track or 4 minutes have played; tracks under 30 s are not counted.
 # mpv's position is the time listened, pauses excluded. A new track cancels the pending listen.
 scrobble_pid=""
@@ -73,7 +64,6 @@ scrobble() {
   local sid=$1 duration=$2 need pos
   [ -n "$scrobble_pid" ] && kill "$scrobble_pid" 2>/dev/null
   scrobble_pid=""
-  [ "$players" = mpv ] || return 0
   (
     subsonic scrobble "id=$sid&submission=false" >/dev/null || true
     [ "$duration" -ge 30 ] || exit 0
@@ -92,11 +82,7 @@ scrobble() {
 
 last_sid="" song="" path="" details_sid=""
 handle() {
-  local tid sid status album_id cover_id url
-  players=$(player)
-  tid=$(meta mpris:trackid)
-  tid=${tid//\'/}
-  sid=${tid##*/}
+  local sid="" status album_id cover_id url
   # mpv plays Navidrome stream URLs: the song id is their id parameter. Only the id is kept; the
   # URL also carries the token and is neither logged nor written anywhere.
   url=$(meta xesam:url)
@@ -105,7 +91,7 @@ handle() {
     sid=${sid%%&*}
   fi
   url=""
-  status=$(playerctl --player="$players" status 2>/dev/null || true)
+  status=$(playerctl --player=mpv status 2>/dev/null || true)
   [[ $sid =~ ^[A-Za-z0-9_-]{1,64}$ ]] || return 0
   if [ "$sid" != "$last_sid" ]; then
     song=$(subsonic getSong "id=$sid") || {
@@ -116,6 +102,8 @@ handle() {
     [ -n "$song" ] || return 0
     last_sid=$sid
     scrobble "$sid" "$(jq -r '.duration // 0 | floor' <<<"$song")"
+    # The play history, and the AutoDJ's top-up when the queue runs low.
+    platine-nd autodj fill </dev/null &
     rm -f "$dir/lyrics.json"
     album_id=$(jq -r '.albumId // ""' <<<"$song")
     # The album's cover, not the song's: songs with embedded art each have their own coverArt
@@ -145,7 +133,7 @@ handle() {
   jq -n --argjson s "$song" --arg status "$status" --arg cover "$path" "$clean"'
     {song_id: ($s.id // ""), album_id: ($s.albumId // ""), cover: $cover, album: (($s.album // "") | clean),
      artist: (($s.displayAlbumArtist // $s.albumArtist // $s.artist // "") | clean),
-     year: $s.year, track: (($s.title // "") | clean), status: ($status | clean)}
+     year: $s.year, track: (($s.title // "") | clean), starred: ($s.starred != null), status: ($status | clean)}
   ' >"$dir/now.json.tmp" && mv "$dir/now.json.tmp" "$dir/now.json"
   # Lyrics after now.json: the wallpaper and the fil must not wait for them.
   [ "$sid" != "$details_sid" ] && details_sid=$sid && details "$song" "$sid"
@@ -172,8 +160,9 @@ fi
 refresh_albums
 handle
 # Debounce: a burst of track changes (fast "next") yields a single handle.
-# Both players' events; handle picks the one to follow each time.
-playerctl --all-players --follow metadata --format '{{mpris:trackid}} {{status}}' |
+# mpv numbers tracks by queue position: a replaced queue starts again at Track/0, so the length
+# and title are part of the line too (playerctl only prints when the line changes; it is discarded).
+playerctl --player=mpv --follow metadata --format '{{mpris:trackid}} {{status}} {{mpris:length}} {{xesam:title}}' |
   while read -r _; do
     while read -r -t 0.25 _; do :; done
     # One bad track must not end the loop (errexit is off inside a function called with ||).
