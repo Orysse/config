@@ -115,6 +115,7 @@ binds {
     Mod+Return { spawn "kitty"; }
     Mod+T hotkey-overlay-title="Terminal" { spawn "focus-or-spawn" "kitty" "kitty"; }
     Mod+W hotkey-overlay-title="Navigateur" { spawn "focus-or-spawn" "firefox" "firefox"; }
+    Mod+P hotkey-overlay-title="Musique" { spawn "focus-or-spawn" "io.github.supersonic-app.supersonic" "supersonic"; }
     Mod+D hotkey-overlay-title="Lancer" { spawn "fuzzel"; }
     Mod+Q repeat=false { close-window; }
     Mod+Shift+E hotkey-overlay-title="Session" { spawn "menu-session"; }

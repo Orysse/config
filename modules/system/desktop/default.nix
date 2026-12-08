@@ -25,6 +25,7 @@
         mako
         wob
         poster
+        supersonic
         cliphist
         niri
         atuin
