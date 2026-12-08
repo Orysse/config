@@ -1,7 +1,7 @@
 # Platine : un bureau qui suit l'album en cours (shell Quickshell : fond, fil, feuille, notifications)
 
 *   **Auteur :** Abel Chartier
-*   **Statut :** Proposed (révisé le 2026-11-26 : un seul shell, Quickshell). Aucune question ouverte : la palette de base est tranchée (Rosé Pine Main, 2026-11-26) et les autres le sont par les réponses recommandées. G11a est fait (commit f333007 : River et `music-wall` retirés). Le modèle de menace est tranché (« Sécurité : modèle de menace et décisions », 2026-11-26) : G14 n'a plus de garde particulière.
+*   **Statut :** Superseded le 2026-12-08 par `docs/laptop-stock.md` (Platine retiré de `main`, conservé sur la branche `platine-v2`).
 *   **Date :** 2026-11-26
 *   **Sources :** trois drafts de `/home/abel/Documents/Perso/desktop-drafts/plan/` (`01-information.md`, `02-theming.md`, `03-technique.md` en v2). Les recherches `research/04-ambient-info.md` et `research/05-awwwards-ux.md` et les maquettes de `/home/abel/Pictures/platine/` ne servent que de contexte (« 04 règle n », « R1 » à « R20 »). Ce document se suffit à lui-même.
 *   **Config concernée :** `/home/abel/config`, flake NixOS du laptop `thinkpad`. Suite de `docs/laptop-ux-revamp.md` (G0 à G11d, dont G11a : River retiré), mêmes règles : une génération par étape, `nixos-rebuild build`, `test`, puis `switch`, `git add -N` pour tout nouveau fichier, travail non commité de l'auteur jamais embarqué (`git add -p`). Les chemins sont relatifs à ce dossier.

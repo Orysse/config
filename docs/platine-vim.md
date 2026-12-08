@@ -1,5 +1,7 @@
 # Platine en vim
 
+> **Superseded** le 2026-12-08 par `docs/laptop-stock.md` : Platine est retiré de `main` et conservé sur la branche `platine-v2`.
+
 Dernière passe UX avant l'eye candy : naviguer dans Platine comme dans le nvim de l'auteur, avec les réflexes de niri. Ce document décrit le workflow complet ; rien n'est codé.
 
 Sources des réflexes : `modules/features/nvim` (leader Espace, Snacks picker, oil sur `-`, flash sur `s`, Ctrl+hjkl entre splits, Alt+j/k déplace une ligne) et `modules/features/niri/config.kdl` (Mod+hjkl, Mod+1…9, Mod+[ ] \ pour la musique).

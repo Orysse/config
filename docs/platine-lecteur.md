@@ -1,7 +1,7 @@
 # Platine lecteur : le shell comme client Navidrome, mpv comme moteur headless
 
 *   **Auteur :** Abel Chartier
-*   **Statut :** Proposed, 2026-11-27. À relire avant tout code (touche à l'authentification Navidrome).
+*   **Statut :** Superseded le 2026-12-08 par `docs/laptop-stock.md` (Platine retiré de `main`, conservé sur la branche `platine-v2`).
 *   **Config concernée :** `/home/abel/config`, laptop `thinkpad`. Suite de `docs/laptop-platine.md`.
 
 ## Pourquoi
