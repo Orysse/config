@@ -43,6 +43,30 @@
       url = "github:anthropics/claude-code/26382c08758260c9f5deb2019d8fe851f89fa9ae";
       flake = false;
     };
+    anthropic-skills = {
+      url = "github:anthropics/skills/e4bb5d960d87126ff3b3a8af1a104b7db67560ba";
+      flake = false;
+    };
+    impeccable = {
+      url = "github:pbakaus/impeccable/89dd7ea1627fa5a68fc528212293fa9e46ee8972";
+      flake = false;
+    };
+    hallmark = {
+      url = "github:Nutlope/hallmark/04977e15f3dfd6ee4b74c887dac3eb52665d6c92";
+      flake = false;
+    };
+    taste-skill = {
+      url = "github:Leonxlnx/taste-skill/952435f63acece7d2fcb4b4d3c1786c1c43603e0";
+      flake = false;
+    };
+    ui-ux-pro-max = {
+      url = "github:nextlevelbuilder/ui-ux-pro-max-skill/c07c6f51911d87841fefb4589e0ebeeb39e3b6d7";
+      flake = false;
+    };
+    awesome-design-md = {
+      url = "github:VoltAgent/awesome-design-md/dd50aa80080529ed23ef8e5a908e3fbd298ce625";
+      flake = false;
+    };
     egm = {
       url = "github:google/elephant-goldfish-model/113a3afc44e8f4f54722d7150d5701f65cc8ef7f";
       flake = false;
