@@ -10,7 +10,7 @@ in
       ...
     }:
     let
-      cursorName = "BreezeX-RosePine-Linux";
+      cursorName = "everforest-cursors";
       cursorSize = 24;
 
       # No Rosé Pine GTK theme in nixpkgs: adw-gtk3 (Adwaita for GTK3, matching libadwaita)
@@ -51,7 +51,7 @@ in
     {
       environment.systemPackages = [
         pkgs.adwaita-icon-theme
-        pkgs.rose-pine-cursor
+        pkgs.everforest-cursors
         pkgs.adw-gtk3
       ];
 
@@ -63,7 +63,7 @@ in
         GTK_THEME = gtkThemeName;
         XCURSOR_THEME = cursorName;
         XCURSOR_SIZE = toString cursorSize;
-        # fzf (tmux extrakto, url picker): rose-pine/fzf from the palette, terminal background.
+        # fzf (tmux extrakto, url picker): colours from the palette, terminal background.
         FZF_DEFAULT_OPTS =
           with palette;
           "--color=fg:#${grey},bg:-1,hl:#${accent},fg+:#${fg},bg+:#${bg2},hl+:#${accent}"

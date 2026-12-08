@@ -25,7 +25,7 @@ in
           theme_background = false;
           vim_keys = true;
         };
-        # Rosé Pine port (rose-pine/btop) from the palette: gradients run grey to accent to love.
+        # Theme from the palette: gradients run grey to accent to red.
         themes.platine = with palette; ''
           theme[main_bg]="#${bg0}"
           theme[main_fg]="#${fg}"

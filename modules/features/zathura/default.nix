@@ -17,7 +17,7 @@ in
   perSystem =
     { pkgs, ... }:
     {
-      # Rosé Pine port (rose-pine/zathura) from the palette; Ctrl-R recolours the page to match.
+      # Colours from the palette; Ctrl-R recolours the page to match.
       packages.zathura = inputs.wrappers.wrappers.zathura.wrap {
         inherit pkgs;
         settings = with palette; {

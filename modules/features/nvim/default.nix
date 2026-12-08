@@ -28,7 +28,7 @@
     }:
     let
       baseSpecs = {
-        rose-pine.data = pkgs.vimPlugins.rose-pine;
+        everforest.data = pkgs.vimPlugins.everforest;
         blink-cmp.data = pkgs.vimPlugins.blink-cmp;
         friendly-snippets.data = pkgs.vimPlugins.friendly-snippets;
         mini-nvim.data = pkgs.vimPlugins.mini-nvim;
