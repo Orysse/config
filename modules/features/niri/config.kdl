@@ -27,7 +27,7 @@ hotkey-overlay {
     skip-at-startup
 }
 
-// Same colour as the greeter's fade and the wall: nothing flashes while the shell starts.
+// Same colour as the wallpaper before the first poster: nothing flashes at login.
 overview {
     backdrop-color "@bg0@"
 }
@@ -49,10 +49,10 @@ layout {
         proportion 0.66667
     }
     default-column-width { proportion 0.5; }
-    // Transparent, so the poster in the backdrop shows through and stays still across workspaces.
+    // Transparent, so the wallpaper in the backdrop shows through and stays still across workspaces.
     background-color "transparent"
     focus-ring {
-        width 2
+        width 4
         active-color "@accent@"
         inactive-color "@grey@"
     }
@@ -60,9 +60,6 @@ layout {
         off
     }
 }
-
-// Platine writes the album accent here; missing or empty means the fallback above.
-include optional=true "/run/user/1000/platine/accent.kdl"
 
 recent-windows {
     binds {
@@ -88,37 +85,26 @@ window-rule {
     }
 }
 
-// The Platine poster lives in the backdrop: it does not move with workspaces.
-layer-rule {
-    match namespace="^platine-wall$"
-    place-within-backdrop true
-}
-
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     // System
     Mod+Return { spawn "kitty"; }
-    Mod+D hotkey-overlay-title="Lancer" { spawn "@quickshell@" "ipc" "call" "launcher" "toggle"; }
+    Mod+D hotkey-overlay-title="Lancer" { spawn "fuzzel"; }
     Mod+Q repeat=false { close-window; }
-    Mod+Shift+E hotkey-overlay-title="Session" { spawn "@quickshell@" "ipc" "call" "session" "toggle"; }
-    // Allowed when locked: relocks with a fresh shell if the old one died while locked.
-    Mod+X hotkey-overlay-title="Verrouiller" allow-when-locked=true { spawn "@quickshell@" "ipc" "call" "lock" "lock"; }
-    // Fallback lock if the shell is down.
-    Mod+Shift+X { spawn "swaylock"; }
-    XF86PowerOff allow-when-locked=true { spawn "@quickshell@" "ipc" "call" "session" "power"; }
+    Mod+Shift+E hotkey-overlay-title="Session" { spawn "menu-session"; }
+    Mod+X hotkey-overlay-title="Verrouiller" { spawn "swaylock" "-f"; }
+    XF86PowerOff { spawn "menu-session"; }
     Mod+S { screenshot; }
     Print { screenshot-screen; }
-    Mod+N { spawn "@quickshell@" "ipc" "call" "notifs" "dismiss"; }
-    Mod+Shift+N { spawn "@quickshell@" "ipc" "call" "notifs" "restore"; }
+    Mod+N { spawn "makoctl" "dismiss"; }
+    Mod+Shift+N { spawn "makoctl" "restore"; }
     Mod+O repeat=false { toggle-overview; }
 
     // Menus
-    Mod+Shift+P hotkey-overlay-title="Nommer l'espace" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "name"; }
-    Mod+V hotkey-overlay-title="Presse-papiers" { spawn "@quickshell@" "ipc" "call" "launcher" "open" "clip"; }
-    Mod+B hotkey-overlay-title="Feuille" { spawn "@quickshell@" "ipc" "call" "feuille" "toggle"; }
-    Mod+P hotkey-overlay-title="Lecteur" { spawn "@quickshell@" "ipc" "call" "player" "open" "home"; }
-    Mod+Shift+B hotkey-overlay-title="Mode calme" { spawn "@quickshell@" "ipc" "call" "calm" "toggle"; }
+    Mod+Shift+P hotkey-overlay-title="Nommer l'espace" { spawn "menu-name-workspace"; }
+    Mod+V hotkey-overlay-title="Presse-papiers" { spawn "menu-clipboard"; }
+    Mod+Shift+B hotkey-overlay-title="Ne pas déranger" { spawn "makoctl" "mode" "-t" "do-not-disturb"; }
 
     // Navigation
     Mod+H { focus-column-left; }
@@ -139,15 +125,15 @@ binds {
     Mod+Shift+V { toggle-window-floating; }
 
     // Workspaces
-    Mod+1 { spawn-sh "niri msg action focus-workspace 1; @quickshell@ ipc call player close"; }
-    Mod+2 { spawn-sh "niri msg action focus-workspace 2; @quickshell@ ipc call player close"; }
-    Mod+3 { spawn-sh "niri msg action focus-workspace 3; @quickshell@ ipc call player close"; }
-    Mod+4 { spawn-sh "niri msg action focus-workspace 4; @quickshell@ ipc call player close"; }
-    Mod+5 { spawn-sh "niri msg action focus-workspace 5; @quickshell@ ipc call player close"; }
-    Mod+6 { spawn-sh "niri msg action focus-workspace 6; @quickshell@ ipc call player close"; }
-    Mod+7 { spawn-sh "niri msg action focus-workspace 7; @quickshell@ ipc call player close"; }
-    Mod+8 { spawn-sh "niri msg action focus-workspace 8; @quickshell@ ipc call player close"; }
-    Mod+9 { spawn-sh "niri msg action focus-workspace 9; @quickshell@ ipc call player close"; }
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
     Mod+Shift+1 { move-column-to-workspace 1; }
     Mod+Shift+2 { move-column-to-workspace 2; }
     Mod+Shift+3 { move-column-to-workspace 3; }
@@ -177,6 +163,3 @@ binds {
     XF86MonBrightnessUp allow-when-locked=true { spawn "osd-brightness" "up"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "osd-brightness" "down"; }
 }
-
-// Calm mode (opaque, no animation), written by Platine; must stay last.
-include optional=true "/run/user/1000/platine/calm.kdl"

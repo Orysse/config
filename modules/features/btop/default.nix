@@ -20,13 +20,13 @@ in
       packages.btop = inputs.wrappers.wrappers.btop.wrap {
         inherit pkgs;
         settings = {
-          color_theme = "platine";
+          color_theme = "everforest";
           # The terminal's bg0 shows through.
           theme_background = false;
           vim_keys = true;
         };
         # Theme from the palette: gradients run grey to accent to red.
-        themes.platine = with palette; ''
+        themes.everforest = with palette; ''
           theme[main_bg]="#${bg0}"
           theme[main_fg]="#${fg}"
           theme[title]="#${fg}"

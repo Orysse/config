@@ -1,7 +1,7 @@
 # Retour aux outils standard : niri, waybar, fuzzel, mako, et le poster de l'album
 
 *   **Auteur :** Abel Chartier
-*   **Statut :** Proposed, 2026-12-08. Design figé sur maquette ; points non vérifiés listés en fin de document.
+*   **Statut :** In progress, 2026-12-08 : S0 et S1 faits. Design figé sur maquette ; points non vérifiés listés en fin de document.
 *   **Date :** 2026-12-08
 *   **Sources :** session de design du 2026-12-08 (maquette HTML `/tmp/desk-mock`, non versionnée), capture de l'ancien bureau `.github/screenshot.jpg`, `docs/laptop-platine.md` (spec de Platine, remplacée par celle-ci), historique git (modules supprimés par Platine).
 *   **Config concernée :** `/home/abel/config`, flake NixOS du laptop `thinkpad`, branche `main`. Platine v2 reste intact sur la branche `platine-v2`. Mêmes règles que les specs précédentes : une génération par étape, `nixos-rebuild build`, `test`, puis `switch` ; `git add -N` pour tout nouveau fichier ; travail non commité de l'auteur jamais embarqué (`git add -p`). Les chemins sont relatifs à ce dossier.
@@ -31,7 +31,7 @@ Principes retenus pendant la session de design :
 | Accent | vert fixe | accent qui suit l'album |
 | Client musique | **Supersonic** (4) | Feishin (Electron, pas de CLI) ; moteur mpv maison |
 | Menus | fuzzel pour le lanceur et tous les menus | rofi ; terminal flottant |
-| Verrouillage | hyprlock (empreinte en parallèle du mot de passe) | swaylock (empreinte après Entrée) |
+| Verrouillage | swaylock existant, déjà patché pour lire l'empreinte en parallèle du mot de passe (`modules/features/swaylock/fingerprint.patch`) | hyprlock (dépendance nouvelle sans gain) |
 | Veille | swayidle conservé (`modules/features/session`) | hypridle |
 | OSD | wob, restauré depuis l'historique | swayosd (dépendance nouvelle sans gain) |
 
@@ -96,7 +96,7 @@ Point de départ : `modules/features/fuzzel` et `modules/features/menus`, suppri
 
 * **mako** (restauré depuis `6126097^`) : coin haut droit, fond `bg1` à 0.85, bordure 1 px `bg3`, `red` si critique, 5 s, 3 visibles, `group-by=app-name,summary`, mode `do-not-disturb` (`invisible=1`) basculé par `Mod+Shift+B`, historique conservé.
 * **wob** (restauré depuis `c1baf2a^`) : volume et luminosité, aux couleurs de la palette ; les scripts `osd-volume` / `osd-brightness` de Platine sont remplacés par ceux de wob.
-* **hyprlock** : fond = poster flouté, horloge, date, champ de saisie (contour `green` pendant la saisie), ligne du morceau en cours (`playerctl metadata`), empreinte en parallèle du mot de passe via PAM fprintd.
+* **swaylock** (module existant) : fond = poster flouté (`--image`), couleurs de la palette, empreinte en parallèle du mot de passe (patch existant, PAM inchangé).
 * **Greeter :** tuigreet, noir et blanc comme GRUB, restauré depuis `8538907^` (`modules/features/greetd`).
 
 ### 3.6 Fond d'écran : le poster
@@ -105,7 +105,7 @@ Point de départ : `modules/features/fuzzel` et `modules/features/menus`, suppri
 * `awww` affiche l'image avec un fondu ; une `layer-rule` niri `place-within-backdrop true` le garde immobile dans l'overview.
 * Quand rien ne joue, le dernier poster reste affiché. Au premier démarrage sans poster, fond uni `bg0`.
 * Point de départ possible : `modules/features/music-wall` (supprimé par `f333007`), à relire.
-* hyprlock réutilise le même fichier.
+* swaylock réutilise le même fichier.
 
 ## 4. Musique : Supersonic
 
@@ -120,7 +120,7 @@ PipeWire suit déjà le débit du flux (commit `0e1dd81`). Côté Supersonic, à
 ### 4.3 Intégration
 
 * Démarrage rapide : `Mod+P` focus-or-spawn sur Supersonic ; `Mod+Shift+M` ouvre un menu fuzzel qui cherche un album ou un morceau et le lance par la CLI.
-* Barre, touches média (`allow-when-locked`), hyprlock et poster passent par MPRIS : rien ne dépend du client.
+* Barre, touches média (`allow-when-locked`) et poster passent par MPRIS : rien ne dépend du client.
 * **Thème :** fichier de thème Supersonic généré depuis `_palette.nix` (fonds `bg0`/`bg1`, texte `fg`, primaire `green`), IBM Plex Mono.
 * **Identifiants :** le mot de passe Navidrome ne doit pas être écrit en clair dans un fichier persistant. Vérifier le stockage de Supersonic (Secret Service ou fichier) ; s'il écrit en clair, ne pas persister le fichier et le régénérer depuis le secret sops existant (`api/navidrome`).
 * **Persistance (impermanence) :** configuration et cache de Supersonic sous `~/.config/supersonic` et `~/.cache/supersonic`, à déclarer après vérification des chemins.
@@ -145,7 +145,7 @@ PipeWire suit déjà le débit du flux (commit `0e1dd81`). Côté Supersonic, à
 | `Mod+[ \ ]` et touches média | précédent / lecture-pause / suivant, aussi verrouillé | |
 | Menus | voir 3.4 | |
 
-Retirés : `Mod+B` (feuille), mode calme, `Mod+Shift+X` (swaylock de secours, hyprlock le remplace), les fermetures du lecteur Platine sur `Mod+1…9`.
+Retirés : `Mod+B` (feuille), mode calme, `Mod+Shift+X` (swaylock de secours, devenu le verrou principal), les fermetures du lecteur Platine sur `Mod+1…9`.
 
 **Règles de fenêtre :** Picture-in-Picture et boîtes de dialogue flottantes ; Supersonic sur un espace nommé `music` ; largeurs par défaut par application si besoin.
 
@@ -154,21 +154,21 @@ Retirés : `Mod+B` (feuille), mode calme, `Mod+Shift+X` (swaylock de secours, hy
 | Fichier | Changement |
 | --- | --- |
 | `modules/features/platine/` | supprimé |
-| `modules/system/desktop/default.nix` | retirer `platine` ; ajouter `waybar`, `fuzzel`, `menus`, `mako`, `wob`, `hyprlock`, `poster`, `supersonic` |
+| `modules/system/desktop/default.nix` | retirer `platine` ; ajouter `waybar`, `fuzzel`, `menus`, `mako`, `wob`, `poster`, `supersonic` |
 | `modules/features/niri/config.kdl`, `default.nix` | retirer les appels `@quickshell@`, les includes `/run/user/1000/platine/*.kdl`, la `layer-rule` `platine-wall` ; nouveaux binds (5), règles, focus 4 px |
 | `modules/features/kitty/default.nix` | retirer l'include `/run/user/1000/platine/kitty.conf` ; le socket de contrôle distant reste coupé |
-| `modules/features/session/default.nix` | commande de verrouillage de swayidle : `hyprlock` |
+| `modules/features/session/default.nix` | commande de verrouillage de swayidle : `swaylock -f` ; polkit-gnome, logind et upower repris de Platine |
 | `modules/features/greetd/default.nix` | tuigreet à la place de `platine-greeter` |
 | `modules/system/core/user.nix` | retirer les tmpfiles `%t/platine` |
 | `modules/system/core/default.nix` | `quickshell` retiré de la liste de priorité ; `vivid-platine.yml` renommé `vivid-everforest.yml` |
 | `modules/system/impermanence/default.nix` | retirer `/var/lib/platine-greeter` ; ajouter les chemins de Supersonic et du poster |
 | `modules/features/{starship,btop}`, `systemTheme` | palettes nommées `platine` renommées `everforest` |
-| PAM, logind, gpg-agent, upower, secret `api/navidrome` | services `platine-lock*` retirés ; PAM hyprlock ajouté ; bouton d'alimentation rendu à niri (menu session) ; pinentry de Platine remplacé (6.1) ; upower conservé (batterie de waybar) ; secret conservé seulement si 4.3 en a besoin |
+| PAM, logind, gpg-agent, upower, secret `api/navidrome` | services `platine-lock*` retirés ; PAM de swaylock inchangé ; bouton d'alimentation rendu à niri (menu session) ; pinentry de Platine remplacé (6.1) ; upower conservé (batterie de waybar) ; secret conservé seulement si 4.3 en a besoin |
 
 ### 6.1 Remplacements des invites
 
-* **YubiKey (gpg-agent) :** `pinentry-qt`, ou le pinentry en usage avant Platine (à relire dans l'historique de `modules/system/gpg`).
-* **polkit :** l'agent en usage avant Platine (`polkit-gnome` d'après `docs/laptop-platine.md`), à défaut `hyprpolkitagent`.
+* **YubiKey (gpg-agent) :** `pinentry-gnome3`. Le `pinentry-curses` d'avant Platine échoue sans `GPG_TTY` (constaté : « Inappropriate ioctl for device ») et hors terminal.
+* **polkit :** `polkit-gnome`, comme avant Platine.
 
 ## 7. Plan par générations
 
@@ -177,12 +177,12 @@ Chaque génération : `nixos-rebuild build`, `test`, vérification à l'écran, 
 | | Contenu | Vérification |
 | --- | --- | --- |
 | **S0** | Palette Everforest restaurée ; kitty, nvim, tmux, starship, btop, vivid, fuzzel, GTK repassés en Everforest | contrastes et rendu de nvim/kitty conformes à la capture d'avant Platine |
-| **S1** | Retrait de Platine (6) ; tuigreet ; hyprlock + PAM fprintd ; swayidle sur hyprlock ; pinentry et polkit (6.1) | connexion, verrouillage mot de passe et empreinte, suspend, invite YubiKey |
+| **S1** | Retrait de Platine (6) ; waybar, fuzzel, menus, mako, wob et tuigreet d'avant Platine restaurés (le bureau reste utilisable) ; menu session ; swaylock conservé ; pinentry et polkit (6.1) | connexion, verrouillage mot de passe et empreinte, suspend, invite YubiKey |
 | **S2** | waybar S1 (3.3) | rendu comparé à la maquette ; joints des séparateurs ; états (pause, batterie 9 %, DND, VPN) |
 | **S3** | fuzzel + menus (3.4) | chaque menu ouvert et utilisé une fois |
 | **S4** | mako + wob (3.5) | notification critique, groupage, DND, historique ; OSD volume et luminosité |
 | **S5** | niri : binds (5), focus-or-spawn, règles, overview au tap, center-on-overflow, flou des layers | chaque nouveau bind essayé |
-| **S6** | Poster (3.6) : script, awww, layer-rule, hyprlock | changement d'album, redémarrage (dernier poster), overview |
+| **S6** | Poster (3.6) : script, awww, layer-rule, fond de swaylock | changement d'album, redémarrage (dernier poster), overview |
 | **S7** | Supersonic : thème, bit-perfect (4.2), identifiants, persistance, menu musique | `pw-top` à 44.1/96/192 kHz ; aucun mot de passe en clair dans un chemin persistant |
 | **S8** | Ménage : `docs/laptop-platine.md` marqué « Superseded », mémoire et README mis à jour | |
 
@@ -196,16 +196,15 @@ Nouvelles, à valider :
 
 | Paquet | Version (nixpkgs) | Raison |
 | --- | --- | --- |
-| `hyprlock` | 0.9.7 | empreinte en parallèle du mot de passe |
 | `awww` | 0.12.1 | fond avec fondu pour le poster |
 | `imagemagick` | 7.1.2-36 | génération du poster |
 | `supersonic` | 0.22.1 | client Navidrome |
-| `hyprpolkitagent` | 0.2.0 | seulement si l'agent d'avant Platine ne convient pas |
+| `pinentry-gnome3` | variante de `pinentry` | invite YubiKey graphique (6.1) |
 
 ## 9. Sécurité
 
 * **Entrées non fiables, à relire avant merge.** Le script du poster lit des métadonnées MPRIS (titres, `artUrl`) et décode des images venues du serveur : la chaîne de traitement doit citer toutes les variables, n'accepter que `file://` ou l'URL du serveur Navidrome connu, refuser les chemins hors du cache, et rendre le texte via des fichiers (`-annotate @file`) plutôt que dans la ligne de commande. ImageMagick décode des formats nombreux : restreindre les codecs (politique `policy.xml` limitée à JPEG/PNG/WebP) et lancer le script en service utilisateur avec durcissement systemd (`ProtectSystem`, `PrivateNetwork` si l'image est déjà en cache, `NoNewPrivileges`).
-* **Authentification.** PAM de hyprlock (mot de passe + fprintd) et changement de pinentry et de polkit : relecture approfondie du diff de S1 avant `switch`.
+* **Authentification.** PAM inchangé (swaylock et son patch d'empreinte conservés) ; seuls pinentry et l'agent polkit changent (6.1).
 * **Identifiants Navidrome.** Voir 4.3 : pas de mot de passe en clair dans un chemin persistant.
 * **kitty.** `allow_remote_control no` conservé.
 * **Presse-papiers.** cliphist inchangé ; l'historique fuzzel des notifications peut afficher des contenus sensibles, il reste local et non persistant.
@@ -218,4 +217,3 @@ Nouvelles, à valider :
 * Flou de kitty translucide sous niri 26.04 ; flou des layers fuzzel et mako.
 * `place-within-backdrop` appliqué à la surface d'awww.
 * Supersonic : noms exacts des options Autoplay, ReplayGain et volume ; fonctionnement du mode exclusif sur PipeWire ; syntaxe de la CLI (`--search-track`, `-play-track-by-id`) ; format du fichier de thème ; stockage du mot de passe.
-* Agent polkit et pinentry utilisés avant Platine.

@@ -16,7 +16,7 @@ in
       # No Rosé Pine GTK theme in nixpkgs: adw-gtk3 (Adwaita for GTK3, matching libadwaita)
       # recoloured with the palette through gtk.css, read by GTK3 and GTK4 alike.
       gtkThemeName = "adw-gtk3-dark";
-      gtkCss = pkgs.writeText "platine-gtk.css" (
+      gtkCss = pkgs.writeText "palette-gtk.css" (
         with palette;
         ''
           @define-color accent_color #${accent};

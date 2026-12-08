@@ -32,13 +32,11 @@ in
               "@accent@"
               "@bg0@"
               "@grey@"
-              "@quickshell@"
             ]
             [
               "#${palette.accent}"
               "#${palette.bg0}"
               "#${palette.grey}"
-              "${self'.packages.quickshell}/bin/quickshell"
             ]
             (builtins.readFile ./config.kdl);
       };

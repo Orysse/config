@@ -12,12 +12,12 @@
       ];
       palette = import ../systemTheme/_palette.nix;
       names = builtins.filter (n: n != "ansi") (builtins.attrNames palette);
-      vividTheme = pkgs.writeText "vivid-platine.yml" (
+      vividTheme = pkgs.writeText "vivid-everforest.yml" (
         builtins.replaceStrings (map (n: "@${n}@") names) (map (n: palette.${n}) names) (
-          builtins.readFile ../systemTheme/vivid-platine.yml
+          builtins.readFile ../systemTheme/vivid-everforest.yml
         )
       );
-      lsColors = pkgs.runCommand "platine-ls-colors" { } ''
+      lsColors = pkgs.runCommand "everforest-ls-colors" { } ''
         ${lib.getExe pkgs.vivid} generate ${vividTheme} > $out
       '';
     in
@@ -47,7 +47,7 @@
         enableNotifications = true;
         extraArgs = [
           "--avoid"
-          "^(niri|quickshell|gpg-agent|systemd)$"
+          "^(niri|waybar|gpg-agent|systemd)$"
         ];
       };
       environment.systemPackages = with pkgs; [

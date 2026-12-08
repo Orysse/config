@@ -19,7 +19,11 @@
         kanshi
         swaylock
         session
-        platine
+        waybar
+        fuzzel
+        menus
+        mako
+        wob
         cliphist
         niri
         atuin

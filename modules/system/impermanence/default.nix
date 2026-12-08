@@ -35,13 +35,6 @@
               directory = "/var/lib/nixos";
               inInitrd = true;
             }
-            {
-              # Last album shown by the greeter: written by abel's follower, read by greeter.
-              directory = "/var/lib/platine-greeter";
-              user = "abel";
-              group = "users";
-              mode = "0755";
-            }
           ];
 
           files = [

@@ -3,6 +3,8 @@
     programs.gnupg.agent = {
       enable = true;
       enableSSHSupport = true;
+      # GUI prompt: works for terminal, SSH and non-terminal signing alike (curses needs GPG_TTY).
+      pinentryPackage = pkgs.pinentry-gnome3;
       settings = {
         default-cache-ttl = 3600;
         max-cache-ttl = 86400;
