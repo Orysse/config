@@ -45,6 +45,9 @@ layout {
     // A column wider than what is left gets centred; a lone column never hugs the left edge.
     center-focused-column "on-overflow"
     always-center-single-column
+    // An empty workspace above the first too: moving a window up from it creates one and shifts
+    // the others down. It is index 1, so the first real workspace is 2.
+    empty-workspace-above-first
     preset-column-widths {
         proportion 0.33333
         proportion 0.5
@@ -181,6 +184,8 @@ binds {
     // Monitors
     Mod+Ctrl+H { focus-monitor-left; }
     Mod+Ctrl+L { focus-monitor-right; }
+    Mod+Ctrl+K { move-workspace-up; }
+    Mod+Ctrl+J { move-workspace-down; }
     Mod+Ctrl+Shift+H { move-column-to-monitor-left; }
     Mod+Ctrl+Shift+L { move-column-to-monitor-right; }
 
