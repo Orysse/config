@@ -22,6 +22,9 @@ in
       flags."--fingerprint" = true;
       settings = {
         color = "${palette.bg0}";
+        # The poster (modules/features/poster), which always exists once a session has started.
+        image = "/home/abel/.local/state/poster/current.png";
+        scaling = "fill";
         indicator-idle-visible = true;
         indicator-radius = 100;
         indicator-thickness = 7;

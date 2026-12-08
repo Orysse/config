@@ -24,6 +24,7 @@
         menus
         mako
         wob
+        poster
         cliphist
         niri
         atuin

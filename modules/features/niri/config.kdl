@@ -85,6 +85,12 @@ window-rule {
     open-floating true
 }
 
+// The poster sits in the backdrop: it stays still while workspaces and the overview move.
+layer-rule {
+    match namespace="^(awww|swww)"
+    place-within-backdrop true
+}
+
 // Menus, notifications and the OSD are translucent: blur what is behind them.
 layer-rule {
     match namespace="^(launcher|notifications|wob)$"

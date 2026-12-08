@@ -76,6 +76,7 @@
               ".local/share/Steam"
               ".local/state/nvim"
               ".local/state/wireplumber"
+              ".local/state/poster"
               ".claude"
               ".omo"
               ".tmux/resurrect"
