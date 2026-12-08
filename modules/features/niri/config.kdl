@@ -141,11 +141,11 @@ binds {
     Mod+H { focus-column-left; }
     Mod+L { focus-column-right; }
     Mod+J { focus-window-or-workspace-down; }
-    Mod+K { focus-window-or-workspace-up; }
+    Mod+K { spawn "window-up" "focus"; }
     Mod+Shift+H { move-column-left; }
     Mod+Shift+L { move-column-right; }
     Mod+Shift+J { move-window-down-or-to-workspace-down; }
-    Mod+Shift+K { spawn "window-up"; }
+    Mod+Shift+K { spawn "window-up" "move"; }
 
     // Layout
     Mod+R { switch-preset-column-width; }

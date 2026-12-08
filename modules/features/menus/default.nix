@@ -198,9 +198,11 @@
         '';
       };
 
-      # Mod+Shift+K: niri's move-window-up-or-to-workspace-up, except at the very top (first row of
-      # workspace 1), where the window goes to a new workspace 1 and the others shift down. It goes
-      # through the output's trailing empty workspace, which is then moved to index 1.
+      # window-up move|focus (Mod+Shift+K, Mod+K): niri's usual move-window-up-or-to-workspace-up or
+      # focus-window-or-workspace-up, except from the first row of workspace 1, where a new workspace
+      # opens above (the output's trailing empty one, moved to index 1 without leaving the current
+      # one, so the view only moves once) and the window, or the focus, goes up into it. The empty
+      # workspace is named while it moves: niri recreates an unnamed trailing one instead of moving it.
       packages.window-up = pkgs.writeShellApplication {
         name = "window-up";
         runtimeInputs = [
@@ -208,15 +210,24 @@
           pkgs.jq
         ];
         text = ''
+          mode=$1
           workspaces=$(niri msg --json workspaces)
           idx=$(jq '.[] | select(.is_focused) | .idx' <<<"$workspaces")
           row=$(niri msg --json focused-window | jq '.layout.pos_in_scrolling_layout[1] // empty')
           if [[ $idx == 1 && $row == 1 ]]; then
             last=$(jq '(.[] | select(.is_focused) | .output) as $o | [.[] | select(.output == $o)] | length' <<<"$workspaces")
-            niri msg action move-window-to-workspace "$last"
-            niri msg action move-workspace-to-index 1
+            niri msg action set-workspace-name --workspace "$last" window-up-new
+            niri msg action move-workspace-to-index --reference window-up-new 1
+            case $mode in
+              move) niri msg action move-window-to-workspace window-up-new ;;
+              focus) niri msg action focus-workspace window-up-new ;;
+            esac
+            niri msg action unset-workspace-name window-up-new
           else
-            niri msg action move-window-up-or-to-workspace-up
+            case $mode in
+              move) niri msg action move-window-up-or-to-workspace-up ;;
+              focus) niri msg action focus-window-or-workspace-up ;;
+            esac
           fi
         '';
       };
