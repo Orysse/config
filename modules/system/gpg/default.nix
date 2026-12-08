@@ -1,5 +1,17 @@
 { ... }: {
   flake.nixosModules.gpg = { pkgs, ... }: {
+    # gpg-agent starts before the session and so knows no display: the GUI pinentry it opens for
+    # SSH would fail ("agent refused operation"). Hand it the session environment once at login.
+    systemd.user.services.gpg-agent-display = {
+      wantedBy = [ "graphical-session.target" ];
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.gnupg}/bin/gpg-connect-agent updatestartuptty /bye";
+      };
+    };
+
     programs.gnupg.agent = {
       enable = true;
       enableSSHSupport = true;
