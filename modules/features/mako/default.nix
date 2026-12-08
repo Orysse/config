@@ -35,17 +35,23 @@ in
       packages.mako = inputs.wrappers.wrappers.mako.wrap {
         inherit pkgs;
         settings = {
-          anchor = "bottom-right";
-          # Bottom margin = waybar height (36) + 8. wob, centered at the bottom, uses 88.
-          margin = "0,8,44,0";
-          font = "IBM Plex Sans 11";
-          format = ''<span font_family="IBM Plex Serif"><b>%s</b></span>\n%b'';
-          background-color = "#${palette.bg0}";
+          anchor = "top-right";
+          margin = "8";
+          width = 380;
+          padding = "10,14";
+          border-size = 1;
+          border-radius = 0;
+          font = "IBM Plex Mono 11";
+          format = "<b>%s</b>\n<span color='#${palette.grey2}'>%b</span>";
+          # Translucent bg1, blurred by niri behind it.
+          background-color = "#${palette.bg1}d9";
           text-color = "#${palette.fg}";
-          border-color = "#${palette.bg2}";
+          border-color = "#${palette.bg3}";
           default-timeout = 5000;
           max-visible = 3;
           icons = 0;
+          group-by = "app-name,summary";
+          "grouped".format = "<b>%s</b> <span color='#${palette.grey}'>×%g</span>\n<span color='#${palette.grey2}'>%b</span>";
           "mode=do-not-disturb".invisible = 1;
           "urgency=critical" = {
             border-color = "#${palette.red}";

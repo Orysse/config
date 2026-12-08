@@ -37,16 +37,17 @@ in
       config = pkgs.writeText "wob.ini" ''
         timeout = 1000
         max = 100
-        width = 400
-        height = 40
-        border_offset = 4
-        border_size = 4
+        # Thin and flat, above waybar (32 px); volume blue and brightness yellow, like their bar icons.
+        width = 320
+        height = 22
+        border_offset = 0
+        border_size = 1
         bar_padding = 4
         anchor = bottom
-        margin = 88
-        border_color = ${palette.bg2}ff
-        background_color = ${palette.bg0}ff
-        bar_color = ${palette.green}ff
+        margin = 48
+        border_color = ${palette.bg3}ff
+        background_color = ${palette.bg1}d9
+        bar_color = ${palette.blue}ff
 
         [style.brightness]
         bar_color = ${palette.yellow}ff
