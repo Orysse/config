@@ -104,7 +104,7 @@ binds {
     // Menus
     Mod+Shift+P hotkey-overlay-title="Nommer l'espace" { spawn "menu-name-workspace"; }
     Mod+V hotkey-overlay-title="Presse-papiers" { spawn "menu-clipboard"; }
-    Mod+Shift+B hotkey-overlay-title="Ne pas déranger" { spawn "makoctl" "mode" "-t" "do-not-disturb"; }
+    Mod+Shift+B hotkey-overlay-title="Ne pas déranger" { spawn-sh "makoctl mode -t do-not-disturb; pkill -RTMIN+8 waybar"; }
 
     // Navigation
     Mod+H { focus-column-left; }

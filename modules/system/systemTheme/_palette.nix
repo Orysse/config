@@ -1,6 +1,5 @@
 # Everforest dark medium, without "#". The only source of colors.
 {
-  bgDim = "232a2e"; # text on the green focused-workspace block
   bg0 = "2d353b";
   bg1 = "343f44";
   bg2 = "3d484d";

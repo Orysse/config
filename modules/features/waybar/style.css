@@ -1,97 +1,101 @@
+/* laptop-stock 3.3, "S1 stepped": shades step bg3 -> bg2 -> bg1 from the screen edges to bg0. */
+
 * {
-  font-family: "IBM Plex Sans", "Symbols Nerd Font";
-  font-size: 16px;
+  font-family: "IBM Plex Mono", "IosevkaTerm Nerd Font";
+  font-size: 15px;
   border: none;
   border-radius: 0;
   min-height: 0;
-  background: transparent;
+  box-shadow: none;
 }
 
 window#waybar {
   background: @bg0;
+  color: @grey2;
+}
+
+#custom-nix,
+#workspaces,
+#mpris,
+#custom-dnd,
+#custom-wireguard,
+#network,
+#wireplumber,
+#battery,
+#clock {
+  padding: 0 12px;
   color: @fg;
 }
 
-#mpris,
-#network,
-#custom-wireguard,
-#cpu,
-#memory,
-#battery,
+/* Shades */
+#custom-nix,
 #clock {
-  padding: 0 10px;
+  background: @bg3;
+}
+#workspaces,
+#wireplumber,
+#battery {
+  background: @bg2;
+}
+#custom-dnd,
+#custom-wireguard,
+#network {
+  background: @bg1;
 }
 
-#mpris,
-#network,
-#custom-wireguard,
-#cpu,
-#memory,
-#battery,
-#clock {
-  border-left: 1px solid @bg3;
+#custom-nix {
+  color: @green;
+  font-family: "IosevkaTerm Nerd Font";
+  font-size: 18px;
+  padding: 0 12px 0 14px;
 }
 
+/* Values sharing a segment sit closer than segments do. */
+#custom-dnd,
+#custom-wireguard,
+#wireplumber {
+  padding-right: 4px;
+}
+#network,
+#battery {
+  padding-left: 8px;
+}
+
+/* Cuts: the glyph takes the colour of the segment it belongs to, the background the next one. */
+#custom-cut-l1,
+#custom-cut-l2,
+#custom-cut-r1,
+#custom-cut-r2,
+#custom-cut-r3 {
+  font-family: "IosevkaTerm Nerd Font";
+  font-size: 26px;
+  padding: 0;
+}
+#custom-cut-l1 { color: @bg3; background: @bg2; }
+#custom-cut-l2 { color: @bg2; background: @bg0; }
+#custom-cut-r1 { color: @bg1; background: @bg0; }
+#custom-cut-r2 { color: @bg2; background: @bg1; }
+#custom-cut-r3 { color: @bg3; background: @bg2; }
+
+/* Workspaces: the focused one is the number in green. */
 #workspaces {
-  padding: 0 6px;
+  padding: 0;
 }
-
 #workspaces button {
-  padding: 0 3px;
-  color: @grey0;
+  padding: 0 9px;
+  color: @grey2;
   background: transparent;
-  box-shadow: none;
 }
-
-#workspaces button.active {
-  color: @fg;
+#workspaces button.empty {
+  color: @bg4;
 }
-
 #workspaces button.focused {
   color: @green;
+  font-weight: bold;
 }
-
-#workspaces button.urgent {
-  color: @red;
-}
-
-/* The empty workspace niri keeps at the bottom, unless you are on it. GTK CSS has no display: none. */
-#workspaces button.empty:not(.active) {
-  min-width: 0;
-  padding: 0;
-  font-size: 0;
-}
-
-#mpris {
-  color: @purple;
-}
-#network {
-  color: @blue;
-}
-#network.disconnected {
-  color: @red;
-}
-#custom-wireguard {
-  color: @green;
-}
-/* Only shown at 80 % and above: yellow means look at it. */
-#cpu,
-#memory {
-  color: @yellow;
-}
-#battery {
-  color: @yellow;
-}
-#battery.charging {
-  color: @green;
-}
-#battery.warning:not(.charging) {
-  color: @orange;
-}
-#battery.critical:not(.charging) {
-  color: @red;
-}
-
-#clock {
-  color: @fg;
+/* Not clickable: hovering changes nothing. */
+#workspaces button:hover {
+  background: transparent;
+  box-shadow: none;
+  text-shadow: none;
 }
