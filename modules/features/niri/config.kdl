@@ -45,9 +45,6 @@ layout {
     // A column wider than what is left gets centred; a lone column never hugs the left edge.
     center-focused-column "on-overflow"
     always-center-single-column
-    // An empty workspace above the first too: moving a window up from it creates one and shifts
-    // the others down. It is index 1, so the first real workspace is 2.
-    empty-workspace-above-first
     preset-column-widths {
         proportion 0.33333
         proportion 0.5
@@ -148,7 +145,7 @@ binds {
     Mod+Shift+H { move-column-left; }
     Mod+Shift+L { move-column-right; }
     Mod+Shift+J { move-window-down-or-to-workspace-down; }
-    Mod+Shift+K { move-window-up-or-to-workspace-up; }
+    Mod+Shift+K { spawn "window-up"; }
 
     // Layout
     Mod+R { switch-preset-column-width; }

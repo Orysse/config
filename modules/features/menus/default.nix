@@ -14,6 +14,7 @@
         menu-notifications
         focus-or-spawn
         menu-music
+        window-up
       ];
     }
   );
@@ -194,6 +195,29 @@
           id=$(fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'album › ' <<<"$albums") || exit 0
           [[ $id =~ ^[A-Za-z0-9_-]+$ ]] || exit 0
           supersonic -play-album-by-id "$id"
+        '';
+      };
+
+      # Mod+Shift+K: niri's move-window-up-or-to-workspace-up, except at the very top (first row of
+      # workspace 1), where the window goes to a new workspace 1 and the others shift down. It goes
+      # through the output's trailing empty workspace, which is then moved to index 1.
+      packages.window-up = pkgs.writeShellApplication {
+        name = "window-up";
+        runtimeInputs = [
+          pkgs.niri
+          pkgs.jq
+        ];
+        text = ''
+          workspaces=$(niri msg --json workspaces)
+          idx=$(jq '.[] | select(.is_focused) | .idx' <<<"$workspaces")
+          row=$(niri msg --json focused-window | jq '.layout.pos_in_scrolling_layout[1] // empty')
+          if [[ $idx == 1 && $row == 1 ]]; then
+            last=$(jq '(.[] | select(.is_focused) | .output) as $o | [.[] | select(.output == $o)] | length' <<<"$workspaces")
+            niri msg action move-window-to-workspace "$last"
+            niri msg action move-workspace-to-index 1
+          else
+            niri msg action move-window-up-or-to-workspace-up
+          fi
         '';
       };
 
