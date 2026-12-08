@@ -134,6 +134,7 @@ binds {
     Mod+Space hotkey-overlay-title="Fenêtres" { spawn "menu-windows"; }
     Mod+A hotkey-overlay-title="Sortie audio" { spawn "menu-audio"; }
     Mod+Shift+W hotkey-overlay-title="Wi-Fi" { spawn "menu-wifi"; }
+    Mod+Shift+M hotkey-overlay-title="Album" { spawn "menu-music"; }
     Mod+Shift+B hotkey-overlay-title="Ne pas déranger" { spawn-sh "makoctl mode -t do-not-disturb; pkill -RTMIN+8 waybar"; }
 
     // Navigation

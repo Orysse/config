@@ -13,6 +13,7 @@
         menu-wifi
         menu-notifications
         focus-or-spawn
+        menu-music
       ];
     }
   );
@@ -168,6 +169,24 @@
             exec niri msg action focus-window --id "$id"
           fi
           exec "$@"
+        '';
+      };
+
+      # Search an album in Supersonic, then play it (its CLI talks to the running instance).
+      packages.menu-music = pkgs.writeShellApplication {
+        name = "menu-music";
+        runtimeInputs = runtimeInputs ++ [
+          pkgs.jq
+          pkgs.supersonic
+        ];
+        text = ''
+          query=$(fuzzel --dmenu --prompt-only 'album › ') || exit 0
+          [[ $query =~ [^[:space:]] ]] || exit 0
+          id=$(supersonic -search-album "$query" \
+            | jq -r '.[] | "\(.ID)\t\(.ArtistNames | join(", "))  \(.Name)\(if .Date.Year then "  \(.Date.Year)" else "" end)" | gsub("[\t\n]"; " ")' \
+            | fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'album › ') || exit 0
+          [[ $id =~ ^[A-Za-z0-9_-]+$ ]] || exit 0
+          supersonic -play-album-by-id "$id"
         '';
       };
 
