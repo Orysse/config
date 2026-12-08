@@ -178,13 +178,20 @@
         runtimeInputs = runtimeInputs ++ [
           pkgs.jq
           pkgs.supersonic
+          pkgs.libnotify
         ];
         text = ''
-          query=$(fuzzel --dmenu --prompt-only 'album › ') || exit 0
+          query=$(fuzzel --dmenu --prompt-only 'recherche › ') || exit 0
           [[ $query =~ [^[:space:]] ]] || exit 0
-          id=$(supersonic -search-album "$query" \
-            | jq -r '.[] | "\(.ID)\t\(.ArtistNames | join(", "))  \(.Name)\(if .Date.Year then "  \(.Date.Year)" else "" end)" | gsub("[\t\n]"; " ")' \
-            | fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'album › ') || exit 0
+          # Clean the names only: the tab before them separates the hidden id.
+          albums=$(supersonic -search-album "$query" \
+            | jq -r 'def clean: gsub("[\t\n]"; " ");
+                .[] | "\(.ID)\t\(.ArtistNames | join(", ") | clean)  \(.Name | clean)\(if .Date.Year then "  \(.Date.Year)" else "" end)"')
+          if [[ -z $albums ]]; then
+            notify-send "Aucun album pour « $query »"
+            exit 0
+          fi
+          id=$(fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'album › ' <<<"$albums") || exit 0
           [[ $id =~ ^[A-Za-z0-9_-]+$ ]] || exit 0
           supersonic -play-album-by-id "$id"
         '';
