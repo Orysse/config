@@ -98,12 +98,15 @@ binds {
     Mod+S { screenshot; }
     Print { screenshot-screen; }
     Mod+N { spawn "makoctl" "dismiss"; }
-    Mod+Shift+N { spawn "makoctl" "restore"; }
+    Mod+Shift+N hotkey-overlay-title="Notifications" { spawn "menu-notifications"; }
     Mod+O repeat=false { toggle-overview; }
 
     // Menus
     Mod+Shift+P hotkey-overlay-title="Nommer l'espace" { spawn "menu-name-workspace"; }
     Mod+V hotkey-overlay-title="Presse-papiers" { spawn "menu-clipboard"; }
+    Mod+Space hotkey-overlay-title="Fenêtres" { spawn "menu-windows"; }
+    Mod+A hotkey-overlay-title="Sortie audio" { spawn "menu-audio"; }
+    Mod+Shift+W hotkey-overlay-title="Wi-Fi" { spawn "menu-wifi"; }
     Mod+Shift+B hotkey-overlay-title="Ne pas déranger" { spawn-sh "makoctl mode -t do-not-disturb; pkill -RTMIN+8 waybar"; }
 
     // Navigation

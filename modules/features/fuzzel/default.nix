@@ -21,16 +21,28 @@ in
         inherit pkgs;
         settings = {
           main = {
-            font = "IBM Plex Sans:size=12,Symbols Nerd Font:size=12";
+            font = "IBM Plex Mono:size=12,IosevkaTerm Nerd Font:size=12";
+            width = 48;
+            lines = 10;
+            horizontal-pad = 16;
+            vertical-pad = 10;
+            inner-pad = 6;
           };
+          # Translucent bg1 (blurred by niri), items in grey2, matches bright, green only on the selection.
           colors = {
-            background = "${palette.bg0}d6";
-            text = "${palette.fg}ff";
-            match = "${palette.accent}ff";
+            background = "${palette.bg1}d9";
+            text = "${palette.grey2}ff";
+            prompt = "${palette.grey}ff";
+            input = "${palette.fg}ff";
+            match = "${palette.fg}ff";
             selection = "${palette.bg2}ff";
             selection-text = "${palette.fg}ff";
-            selection-match = "${palette.accent}ff";
-            border = "${palette.accent}ff";
+            selection-match = "${palette.green}ff";
+            border = "${palette.bg3}ff";
+          };
+          border = {
+            width = 1;
+            radius = 0;
           };
         };
       };

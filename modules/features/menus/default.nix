@@ -8,6 +8,10 @@
         menu-name-workspace
         menu-clipboard
         menu-session
+        menu-windows
+        menu-audio
+        menu-wifi
+        menu-notifications
       ];
     }
   );
@@ -60,5 +64,89 @@
           esac
         '';
       };
+      # The id travels in the line, hidden by --with-nth: titles are never matched back.
+      packages.menu-windows = pkgs.writeShellApplication {
+        name = "menu-windows";
+        runtimeInputs = runtimeInputs ++ [ pkgs.jq ];
+        text = ''
+          id=$(niri msg --json windows \
+            | jq -r '.[] | "\(.id)\t\(.app_id // "")  \(.title // "" | gsub("[\t\n]"; " "))"' \
+            | fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'fenêtre › ') || exit 0
+          [[ $id =~ ^[0-9]+$ ]] || exit 0
+          niri msg action focus-window --id "$id"
+        '';
+      };
+
+      packages.menu-audio = pkgs.writeShellApplication {
+        name = "menu-audio";
+        runtimeInputs = runtimeInputs ++ [
+          pkgs.jq
+          pkgs.pipewire
+          pkgs.wireplumber
+        ];
+        text = ''
+          sinks=$(pw-dump | jq -r '.[] | select(.info.props."media.class"? == "Audio/Sink")
+            | "\(.id)\t\(.info.props."node.description" // .info.props."node.name" | gsub("[\t\n]"; " "))"')
+          id=$( { printf '%s\n' "$sinks"; printf 'mute\tmute / unmute\n'; } \
+            | fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'sortie › ') || exit 0
+          if [[ $id == mute ]]; then
+            wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+          elif [[ $id =~ ^[0-9]+$ ]]; then
+            wpctl set-default "$id"
+          fi
+        '';
+      };
+
+      # Known and open networks connect directly; a new secured one opens nmtui for its password.
+      packages.menu-wifi = pkgs.writeShellApplication {
+        name = "menu-wifi";
+        runtimeInputs = runtimeInputs ++ [
+          pkgs.networkmanager
+          pkgs.gawk
+        ];
+        text = ''
+          # -t escapes ':' in SSIDs as '\:'; split on the first unescaped one only.
+          list=$(nmcli -t -f SIGNAL,SECURITY,SSID dev wifi list --rescan auto \
+            | awk -F'\t' '{ s=$0; sig=s; sub(/:.*/, "", sig); s=substr(s, length(sig)+2)
+                            sec=s; sub(/:.*/, "", sec); ssid=substr(s, length(sec)+2); gsub(/\\:/, ":", ssid)
+                            if (ssid != "" && !seen[ssid]++) printf "%s\t%s  %s%%  %s\n", ssid, ssid, sig, sec }')
+          ssid=$( { printf '%s\n' "$list"; printf '%s\t%s\n' '<off>' 'turn wifi off'; } \
+            | fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'wifi › ') || exit 0
+          [[ -n $ssid ]] || exit 0
+          if [[ $ssid == '<off>' ]]; then
+            nmcli radio wifi off
+          elif nmcli -t -f NAME connection show | grep -Fxq -- "$ssid"; then
+            nmcli connection up id "$ssid"
+          elif nmcli -t -f SSID,SECURITY dev wifi list | grep -Fxq -- "$ssid:"; then
+            nmcli dev wifi connect "$ssid"
+          else
+            kitty --class floating-nmtui nmtui connect "$ssid"
+          fi
+        '';
+      };
+
+      # Copies the picked notification (summary and body, looked up by id) to the clipboard.
+      packages.menu-notifications = pkgs.writeShellApplication {
+        name = "menu-notifications";
+        runtimeInputs = runtimeInputs ++ [
+          pkgs.jq
+          pkgs.mako
+        ];
+        text = ''
+          history=$(makoctl history -j)
+          id=$( { printf 'restore\trestore last\ndismiss\tdismiss all\n'
+                  jq -r '.[] | "\(.id)\t\(.app_name // "")  \(.summary // "")  \(.body // "") " | gsub("\n"; " ")' <<<"$history"; } \
+            | fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'notifications › ') || exit 0
+          case $id in
+            restore) makoctl restore ;;
+            dismiss) makoctl dismiss --all ;;
+            *)
+              [[ $id =~ ^[0-9]+$ ]] || exit 0
+              jq -r --argjson id "$id" '.[] | select(.id == $id) | "\(.summary)\n\(.body)"' <<<"$history" | wl-copy
+              ;;
+          esac
+        '';
+      };
+
     };
 }
