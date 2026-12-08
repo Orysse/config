@@ -42,7 +42,7 @@ in
           border-size = 1;
           border-radius = 0;
           font = "IBM Plex Mono 11";
-          format = "<b>%s</b>\n<span color='#${palette.grey2}'>%b</span>";
+          format = "<b>%s</b>\\n<span color='#${palette.grey2}'>%b</span>";
           # Translucent bg1, blurred by niri behind it.
           background-color = "#${palette.bg1}d9";
           text-color = "#${palette.fg}";
@@ -51,7 +51,7 @@ in
           max-visible = 3;
           icons = 0;
           group-by = "app-name,summary";
-          "grouped".format = "<b>%s</b> <span color='#${palette.grey}'>×%g</span>\n<span color='#${palette.grey2}'>%b</span>";
+          "grouped".format = "<b>%s</b> <span color='#${palette.grey}'>×%g</span>\\n<span color='#${palette.grey2}'>%b</span>";
           "mode=do-not-disturb".invisible = 1;
           "urgency=critical" = {
             border-color = "#${palette.red}";
