@@ -42,7 +42,9 @@ blur {
 
 layout {
     gaps 4
-    center-focused-column "never"
+    // A column wider than what is left gets centred; a lone column never hugs the left edge.
+    center-focused-column "on-overflow"
+    always-center-single-column
     preset-column-widths {
         proportion 0.33333
         proportion 0.5
@@ -65,6 +67,7 @@ recent-windows {
     binds {
         Mod+Tab       { next-window; }
         Mod+Shift+Tab { previous-window; }
+        Mod+Grave     { next-window filter="app-id"; }
     }
 }
 
@@ -74,6 +77,20 @@ screenshot-path "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png"
 window-rule {
     match title="^Save Image As$"
     open-floating true
+}
+
+window-rule {
+    match app-id="firefox$" title="^Picture-in-Picture$"
+    match app-id="^floating-"
+    open-floating true
+}
+
+// Menus, notifications and the OSD are translucent: blur what is behind them.
+layer-rule {
+    match namespace="^(launcher|notifications|wob)$"
+    background-effect {
+        blur true
+    }
 }
 
 // Transparent terminal: without this, niri fills the focus ring behind it.
@@ -90,13 +107,16 @@ binds {
 
     // System
     Mod+Return { spawn "kitty"; }
+    Mod+T hotkey-overlay-title="Terminal" { spawn "focus-or-spawn" "kitty" "kitty"; }
+    Mod+W hotkey-overlay-title="Navigateur" { spawn "focus-or-spawn" "firefox" "firefox"; }
     Mod+D hotkey-overlay-title="Lancer" { spawn "fuzzel"; }
     Mod+Q repeat=false { close-window; }
     Mod+Shift+E hotkey-overlay-title="Session" { spawn "menu-session"; }
-    Mod+X hotkey-overlay-title="Verrouiller" { spawn "swaylock" "-f"; }
+    // allow-inhibiting=false: a VM or remote desktop holding the keyboard cannot swallow it.
+    Mod+X hotkey-overlay-title="Verrouiller" allow-inhibiting=false { spawn "swaylock" "-f"; }
     XF86PowerOff { spawn "menu-session"; }
     Mod+S { screenshot; }
-    Print { screenshot-screen; }
+    Print { screenshot-screen write-to-disk=false; }
     Mod+N { spawn "makoctl" "dismiss"; }
     Mod+Shift+N hotkey-overlay-title="Notifications" { spawn "menu-notifications"; }
     Mod+O repeat=false { toggle-overview; }
@@ -123,9 +143,12 @@ binds {
     Mod+R { switch-preset-column-width; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
+    Mod+Ctrl+F { expand-column-to-available-width; }
+    Mod+G { toggle-column-tabbed-display; }
     Mod+Comma { consume-window-into-column; }
     Mod+Period { expel-window-from-column; }
     Mod+Shift+V { toggle-window-floating; }
+    Mod+Ctrl+V { switch-focus-between-floating-and-tiling; }
 
     // Workspaces
     Mod+1 { focus-workspace 1; }

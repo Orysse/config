@@ -12,6 +12,7 @@
         menu-audio
         menu-wifi
         menu-notifications
+        focus-or-spawn
       ];
     }
   );
@@ -145,6 +146,28 @@
               jq -r --argjson id "$id" '.[] | select(.id == $id) | "\(.summary)\n\(.body)"' <<<"$history" | wl-copy
               ;;
           esac
+        '';
+      };
+
+      # focus-or-spawn APP CMD...: focus APP's first window, launch CMD if it has none, and go
+      # back to the previous window if APP is already focused (a scratchpad without hiding).
+      packages.focus-or-spawn = pkgs.writeShellApplication {
+        name = "focus-or-spawn";
+        runtimeInputs = [
+          pkgs.niri
+          pkgs.jq
+        ];
+        text = ''
+          app=$1
+          shift
+          if [[ $(niri msg --json focused-window | jq -r '.app_id // empty') == "$app" ]]; then
+            exec niri msg action focus-window-previous
+          fi
+          id=$(niri msg --json windows | jq -r --arg a "$app" '[.[] | select(.app_id == $a)][0].id // empty')
+          if [[ -n $id ]]; then
+            exec niri msg action focus-window --id "$id"
+          fi
+          exec "$@"
         '';
       };
 

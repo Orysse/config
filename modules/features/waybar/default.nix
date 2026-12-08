@@ -45,7 +45,9 @@ in
       packages.waybar = inputs.wrappers.wrappers.waybar.wrap {
         inherit pkgs;
         settings = {
-          layer = "bottom";
+          # top, not bottom: niri zooms background and bottom layers with the workspaces in the
+          # overview; top stays put. Fullscreen windows still cover it.
+          layer = "top";
           position = "bottom";
           height = 32;
           spacing = 0;
