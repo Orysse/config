@@ -151,20 +151,6 @@
         } $out/bin/impeccable
       '';
 
-      # puppeteer-core for Hallmark's render tier (sloplint --render, capture.mjs, picture.mjs): it loads
-      # it from HALLMARK_PUPPETEER and drives CHROME_PATH. Pinned by the lockfile next to it; core
-      # (not puppeteer) downloads no browser, and scripts are off. Bump: npm install --package-lock-only
-      # --ignore-scripts in _puppeteer, then the hash.
-      hallmarkPuppeteer = pkgs.buildNpmPackage {
-        pname = "hallmark-puppeteer";
-        version = "26.0.0";
-        src = ./_puppeteer;
-        npmDepsHash = "sha256-6l1nazodwYMH17AGY99PZzgU2M7fb0UdJjwemkxamWs=";
-        npmFlags = [ "--ignore-scripts" ];
-        dontNpmBuild = true;
-        installPhase = "mkdir -p $out && cp -r node_modules $out/";
-      };
-
       plugins = imp: [
         inputs.ponytail
         inputs.egm
@@ -172,56 +158,12 @@
         "${inputs.claude-plugins-official}/plugins/claude-md-management"
         "${inputs.claude-plugins-official}/plugins/frontend-design"
         "${inputs.claude-plugins-official}/plugins/playground"
+        "${inputs.claude-plugins-official}/plugins/skill-creator"
         imp
-        inputs.hallmark
-        tasteSkill
-        uiUxProMax
-        designMd
+        ./_claude/front-brief
         "${inputs.claude-plugins-official}/external_plugins/context7"
         localLsp
       ];
-
-      # taste-skill without the Stop hook in its SKILL.md frontmatter (node gate.mjs outside the
-      # sandbox after every turn); its checker still runs by hand through Bash.
-      tasteSkill = pkgs.runCommand "taste-skill-plugin" { } ''
-        mkdir -p $out/.claude-plugin $out/skills
-        echo '{"name":"taste-skill","version":"2.5.1","description":"Leonxlnx/taste-skill without its Stop hook","author":{"name":"leonxlnx"}}' > $out/.claude-plugin/plugin.json
-        cp -r ${inputs.taste-skill}/skills/taste-skill $out/skills/
-        chmod -R u+w $out
-        sed -i '/^hooks:$/,/^---$/{/^---$/!d}' $out/skills/taste-skill/SKILL.md
-        ! grep -q '^hooks:' $out/skills/taste-skill/SKILL.md
-      '';
-
-      # ui-ux-pro-max's core skill only (the repo's other six call image APIs, npx, slides); its
-      # search scripts are stdlib Python, so the interpreter is pinned in place of a bare `python`.
-      uiUxProMax = pkgs.runCommand "ui-ux-pro-max-plugin" { } ''
-        mkdir -p $out/.claude-plugin $out/skills
-        echo '{"name":"ui-ux-pro-max","version":"2.15.0","description":"nextlevelbuilder/ui-ux-pro-max-skill, core skill only","author":{"name":"nextlevelbuilder"}}' > $out/.claude-plugin/plugin.json
-        cp -r ${inputs.ui-ux-pro-max}/.claude/skills/ui-ux-pro-max $out/skills/
-        chmod -R u+w $out
-        rm -r $out/skills/ui-ux-pro-max/scripts/tests
-        s=$out/skills/ui-ux-pro-max
-        sed -i "s|python3\? scripts/|${pkgs.python3.interpreter} $s/scripts/|g" $s/SKILL.md
-        ! grep -q 'python3\? scripts/' $s/SKILL.md
-      '';
-
-      # awesome-design-md is a collection, not a plugin: one skill pointing at its DESIGN.md files.
-      designMd = pkgs.runCommand "awesome-design-md-plugin" { } ''
-        mkdir -p $out/.claude-plugin $out/skills/design-md
-        echo '{"name":"awesome-design-md","version":"1.0.0","description":"DESIGN.md files of known brands from VoltAgent/awesome-design-md","author":{"name":"abel"}}' > $out/.claude-plugin/plugin.json
-        cp -r ${inputs.awesome-design-md}/design-md $out/skills/design-md/brands
-        cat > $out/skills/design-md/SKILL.md <<'EOF'
-        ---
-        name: design-md
-        description: DESIGN.md design systems (tokens + rationale) reverse-engineered from known brands (Linear, Stripe, Vercel, Apple, Notion...). Use when the user wants a UI in the style of a named brand, or asks for a DESIGN.md reference or starting point.
-        ---
-
-        Each `brands/<brand>/DESIGN.md` next to this file is a design system: YAML front matter with
-        colors, typography, spacing, radii and components, then prose explaining the choices.
-        List `brands/` to pick one, read only the files you need, and copy the chosen one to the
-        project root as `DESIGN.md` only when the user agrees. Ignore the READMEs (they link to getdesign.md).
-        EOF
-      '';
 
       secureProjectTemplate = pkgs.runCommand "secure-project-template" { } ''
         mkdir -p $out
@@ -438,17 +380,13 @@
         settings.permissions.defaultMode = lib.mkForce "auto";
       };
 
-      # Same config as `claude` but no bash sandbox, for the design skills' scripts (headless
-      # Chromium, image and font fetches), and the full Impeccable, whose hooks run its engine
-      # on every Edit/Write and at Stop. Permission prompts stay on: each command is reviewed.
+      # Same config as `claude` but no bash sandbox and the full Impeccable, whose hooks run its
+      # engine on every Edit/Write and at Stop. Permission prompts stay on: each command is reviewed.
       packages.claude-front = self'.packages.claude.wrap {
         binName = "claude-front";
         pluginDirs = lib.mkForce (plugins "${inputs.impeccable}/plugin");
         settings.env.IMPECCABLE_BIN = "${impeccableEngine}/bin/impeccable";
         settings.sandbox.enabled = lib.mkForce false;
-        # taste-skill's checkers look for Chrome at fixed FHS paths, then CHROME_PATH.
-        settings.env.CHROME_PATH = lib.getExe pkgs.chromium;
-        settings.env.HALLMARK_PUPPETEER = "${hallmarkPuppeteer}";
       };
 
       # Same config as `claude` (sandbox included) plus a deny on reading any *.log file.

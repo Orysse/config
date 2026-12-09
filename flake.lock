@@ -17,23 +17,6 @@
         "type": "github"
       }
     },
-    "awesome-design-md": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796245560,
-        "narHash": "sha256-BeiKxJFvvY3CYCc7IwqwPfujcmvqaFrNY+HU/ZzDjWY=",
-        "owner": "VoltAgent",
-        "repo": "awesome-design-md",
-        "rev": "dd50aa80080529ed23ef8e5a908e3fbd298ce625",
-        "type": "github"
-      },
-      "original": {
-        "owner": "VoltAgent",
-        "repo": "awesome-design-md",
-        "rev": "dd50aa80080529ed23ef8e5a908e3fbd298ce625",
-        "type": "github"
-      }
-    },
     "claude-code-ref": {
       "flake": false,
       "locked": {
@@ -172,23 +155,6 @@
       "original": {
         "owner": "hercules-ci",
         "repo": "flake-parts",
-        "type": "github"
-      }
-    },
-    "hallmark": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1794398164,
-        "narHash": "sha256-xfHv/bcZcYoqEeX2hCZOADCEJ2m3tRDflKJmyiR5LNk=",
-        "owner": "Nutlope",
-        "repo": "hallmark",
-        "rev": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Nutlope",
-        "repo": "hallmark",
-        "rev": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
         "type": "github"
       }
     },
@@ -458,13 +424,11 @@
     "root": {
       "inputs": {
         "anthropic-skills": "anthropic-skills",
-        "awesome-design-md": "awesome-design-md",
         "claude-code-ref": "claude-code-ref",
         "claude-plugins-official": "claude-plugins-official",
         "disko": "disko",
         "egm": "egm",
         "flake-parts": "flake-parts",
-        "hallmark": "hallmark",
         "humanizer": "humanizer",
         "impeccable": "impeccable",
         "import-tree": "import-tree",
@@ -477,8 +441,6 @@
         "ponytail": "ponytail",
         "preservation": "preservation",
         "sops-nix": "sops-nix",
-        "taste-skill": "taste-skill",
-        "ui-ux-pro-max": "ui-ux-pro-max",
         "wrappers": "wrappers"
       }
     },
@@ -520,40 +482,6 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
-        "type": "github"
-      }
-    },
-    "taste-skill": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795737489,
-        "narHash": "sha256-22LVY5lODS5L+Oj69bf9zENZNwoBjA05SmM054F+O4Y=",
-        "owner": "Leonxlnx",
-        "repo": "taste-skill",
-        "rev": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Leonxlnx",
-        "repo": "taste-skill",
-        "rev": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
-        "type": "github"
-      }
-    },
-    "ui-ux-pro-max": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796637878,
-        "narHash": "sha256-DFC1oZFhQhUTOstshpEQtxWgT7/1rGsnr90OGP5qrb4=",
-        "owner": "nextlevelbuilder",
-        "repo": "ui-ux-pro-max-skill",
-        "rev": "c07c6f51911d87841fefb4589e0ebeeb39e3b6d7",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nextlevelbuilder",
-        "repo": "ui-ux-pro-max-skill",
-        "rev": "c07c6f51911d87841fefb4589e0ebeeb39e3b6d7",
         "type": "github"
       }
     },

@@ -1,0 +1,6 @@
+{
+  "name": "front-brief",
+  "version": "1.0.0",
+  "description": "Pre-brainstorm for a frontend project: interview the user, then write BRIEF.md and DESIGN.md before any code",
+  "author": { "name": "abel" }
+}
