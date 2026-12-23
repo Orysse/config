@@ -1,6 +1,15 @@
 require("mini.icons").setup()
 
-require("mini.notify").setup()
+require("mini.notify").setup({
+  content = { format = function(notif) return notif.msg end },
+  window = {
+    config = function()
+      return { anchor = "SE", row = vim.o.lines - 1, col = vim.o.columns, border = "none", title = "" }
+    end,
+    winblend = 0,
+  },
+})
+vim.api.nvim_set_hl(0, "MiniNotifyNormal", { link = "Normal" })
 vim.notify = require("mini.notify").make_notify()
 vim.keymap.set("n", "<leader>sn", function() require("mini.notify").show_history() end, { desc = "Notification history" })
 

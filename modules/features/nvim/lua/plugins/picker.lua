@@ -3,6 +3,19 @@ require("mini.pick").setup({
 		down = { char = "<C-j>", func = function() vim.api.nvim_input("<C-n>") end },
 		up = { char = "<C-k>", func = function() vim.api.nvim_input("<C-p>") end },
 	},
+	window = {
+		config = function()
+			local width, height = math.floor(vim.o.columns * 0.6), math.floor(vim.o.lines * 0.6)
+			return {
+				anchor = "NW",
+				width = width,
+				height = height,
+				row = math.floor((vim.o.lines - height) / 2) - 1,
+				col = math.floor((vim.o.columns - width) / 2) - 1,
+				border = "rounded",
+			}
+		end,
+	},
 })
 require("mini.extra").setup()
 vim.ui.select = MiniPick.ui_select

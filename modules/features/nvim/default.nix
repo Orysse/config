@@ -75,7 +75,6 @@
             yaml
           ]
         );
-        fidget-nvim.data = pkgs.vimPlugins.fidget-nvim;
         schemastore-nvim.data = pkgs.vimPlugins.SchemaStore-nvim;
         nvim-lspconfig.data = pkgs.vimPlugins.nvim-lspconfig;
       };
