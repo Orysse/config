@@ -45,19 +45,6 @@ Pour les textes destinés à être lus par des humains (posts, emails, articles)
 3. Avant merge : relire le diff (`/code-review`).
 
 ## Choix du modèle
-Tu ne peux pas changer de modèle toi-même en cours de session : quand la tâche relève d'un autre palier, proposer en une ligne la commande `/model` adaptée. Pour les sous-agents, choisir le modèle selon ce tableau.
-
-| Palier | Quand | Exemples |
-|---|---|---|
-| `haiku` | Mécanique, sans jugement | Sous-agents d'exploration et de recherche de fichiers, résumé de logs, messages de commit, renommages, formatage |
-| `sonnet` (défaut) | Travail courant avec une direction claire | Implémenter une spec validée, écrire des tests, debug ordinaire, Goldfish EGM |
-| `opusplan` | Feature moyenne | Plan en Opus, exécution en Sonnet |
-| `opus` | Raisonnement difficile ou à fort enjeu sécu | Elephant EGM, threat modeling, audits, code auth/crypto/parsing, refactor multi-fichiers, bug qui résiste à 2 tentatives en Sonnet |
-| `fable` | Ce qui dépasse une session ou fait échouer Opus | Migration lourde, architecture complexe, bug introuvable après passage Opus |
-
-Règles d'escalade :
-- Monter d'un palier après 2 échecs sur le même problème ; redescendre une fois débloqué.
-- Ne jamais rester sur `opus` ou `fable` pour du mécanique.
-- `fable` a des garde-fous renforcés en cybersécurité. Pour de l'analyse offensive (PoC, exploitation, reverse), préférer `opus`. Fable n'est pas disponible en zero data retention.
-- `opus[1m]` / `sonnet[1m]` uniquement quand le contexte nécessaire dépasse la fenêtre standard.
-- Alternative à `opusplan` : main `sonnet` + advisor `opus` (`/advisor`).
+- `opus` par défaut. Pour les sous-agents : `haiku` pour l'exploration et le mécanique, `sonnet` pour implémenter une spec claire, `opus` pour la sécurité et le raisonnement difficile.
+- Tu ne peux pas changer de modèle en cours de session : si un autre convient nettement mieux, proposer la commande `/model` en une ligne.
+- `fable` seulement si `opus` échoue, et pas pour l'analyse offensive (garde-fous cyber renforcés, pas de zero data retention).

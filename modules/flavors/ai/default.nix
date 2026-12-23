@@ -88,7 +88,9 @@
         flags."--append-system-prompt-file" = "${./_claude/CLAUDE.md}";
 
         settings = {
-          model = "sonnet";
+          model = "opus";
+          # claude.ai account connectors (Trek, Google, Claude Docs) stay on the web and mobile apps.
+          disableClaudeAiConnectors = true;
           modelSettings."claude-sonnet-5-5".effortLevel = "high";
           tui = "fullscreen";
           statusLine = {
