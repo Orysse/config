@@ -51,6 +51,15 @@ in
             bind -r C-k resize-pane -U 1
             bind -r C-l resize-pane -R 1
 
+            # Claude: prefix a = new window, prefix A = split beside the current pane.
+            bind a new-window -n claude -c "#{pane_current_path}" claude
+            bind A split-window -h -c "#{pane_current_path}" claude
+
+            # Title bar on each pane (Claude names its teammate panes), only once a window is split.
+            set -g pane-border-format " #{pane_title} "
+            set-hook -g after-split-window 'set -w pane-border-status top'
+            set-hook -g pane-exited 'if -F "#{==:#{window_panes},1}" "set -w pane-border-status off"'
+
             set -g pane-border-style "fg=#${palette.bg3}"
             set -g pane-active-border-style "fg=#${palette.grey}"
             set -g message-style "bg=default,fg=#${palette.red}"
