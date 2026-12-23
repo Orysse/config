@@ -3,7 +3,7 @@
 *   **Auteur :** Abel Chartier
 *   **Statut :** Implemented, 2026-12-08 (S0 à S7). Écarts à la spec : swaylock gardé au lieu de hyprlock (3.5, 6.1) ; pas de tap sur `Mod` seul pour l'overview (absent de niri 26.04) ; menu musique `Mod+Shift+M` et espace nommé `music` non faits. Design figé sur maquette ; points non vérifiés listés en fin de document.
 *   **Date :** 2026-12-08
-*   **Sources :** session de design du 2026-12-08 (maquette HTML `/tmp/desk-mock`, non versionnée), capture de l'ancien bureau `.github/screenshot.jpg`, `docs/laptop-platine.md` (spec de Platine, remplacée par celle-ci), historique git (modules supprimés par Platine).
+*   **Sources :** session de design du 2026-12-08 (maquette HTML `/tmp/desk-mock`, non versionnée), capture de l'ancien bureau `.github/screenshot.jpg`, `docs/laptop-platine.md` (retiré, voir l'historique git et la branche `platine-v2`) (spec de Platine, remplacée par celle-ci), historique git (modules supprimés par Platine).
 *   **Config concernée :** `/home/abel/config`, flake NixOS du laptop `thinkpad`, branche `main`. Platine v2 reste intact sur la branche `platine-v2`. Mêmes règles que les specs précédentes : une génération par étape, `nixos-rebuild build`, `test`, puis `switch` ; `git add -N` pour tout nouveau fichier ; travail non commité de l'auteur jamais embarqué (`git add -p`). Les chemins sont relatifs à ce dossier.
 
 --------------------------------------------------------------------------------
