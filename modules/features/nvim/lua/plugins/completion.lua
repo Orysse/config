@@ -1,35 +1,34 @@
-require("blink.cmp").setup({
-  appearance = {
-    use_nvim_cmp_as_default = true,
-    nerd_font_variant = "mono",
-  },
-  completion = {
-    accept = { auto_brackets = { enabled = true } },
-    menu = {
-      border = "rounded",
-      winhighlight = "Normal:Normal,FloatBorder:FloatBorder,CursorLine:Visual,Search:None",
-      draw = {
-        columns = { { "kind_icon" }, { "label", "label_description" }, { "source_name" } },
-      },
-    },
-    documentation = {
-      auto_show = true,
-      auto_show_delay_ms = 200,
-      window = { border = "rounded" },
-    },
-    ghost_text = { enabled = true },
-    list = { selection = { preselect = false } },
-  },
-  sources = { default = { "lsp", "path", "snippets" } },
-  keymap = {
-    ["<CR>"] = { "accept", "fallback" },
-    ["<C-space>"] = { "show", "show_documentation", "hide_documentation" },
-    ["<C-e>"] = { "hide" },
-    ["<C-k>"] = { "select_prev", "fallback" },
-    ["<C-j>"] = { "select_next", "fallback" },
-    ["<C-u>"] = { "scroll_documentation_up", "fallback" },
-    ["<C-d>"] = { "scroll_documentation_down", "fallback" },
-    ["<Tab>"] = { "snippet_forward", "select_next", "fallback" },
-    ["<S-Tab>"] = { "snippet_backward", "select_prev", "fallback" },
-  },
+vim.o.completeopt = "menu,menuone,noselect,popup,fuzzy"
+
+vim.api.nvim_create_autocmd("LspAttach", {
+  callback = function(args)
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if client and client:supports_method("textDocument/completion") then
+      vim.lsp.completion.enable(true, client.id, args.buf, { autotrigger = true })
+    end
+  end,
 })
+
+local map = vim.keymap.set
+local function pum() return vim.fn.pumvisible() == 1 end
+
+map("i", "<C-space>", vim.lsp.completion.get, { desc = "Trigger completion" })
+map("i", "<CR>", function()
+  return pum() and vim.fn.complete_info({ "selected" }).selected ~= -1 and "<C-y>" or "<CR>"
+end, { expr = true })
+map("i", "<C-j>", function() return pum() and "<C-n>" or "<C-j>" end, { expr = true })
+map("i", "<C-k>", function() return pum() and "<C-p>" or "<C-k>" end, { expr = true })
+map({ "i", "s" }, "<Tab>", function()
+  if vim.snippet.active({ direction = 1 }) then
+    vim.snippet.jump(1)
+    return ""
+  end
+  return pum() and "<C-n>" or "<Tab>"
+end, { expr = true })
+map({ "i", "s" }, "<S-Tab>", function()
+  if vim.snippet.active({ direction = -1 }) then
+    vim.snippet.jump(-1)
+    return ""
+  end
+  return pum() and "<C-p>" or "<S-Tab>"
+end, { expr = true })

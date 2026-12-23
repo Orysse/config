@@ -1,34 +1,30 @@
-require("snacks").setup({
-  bigfile = { enabled = true },
-  picker = {
-    enabled = true,
-    actions = require("trouble.sources.snacks").actions,
-    formatters = { file = { filename_first = true } },
-    matcher = { frecency = true },
-    win = {
-      input = {
-        keys = {
-          ["<c-t>"] = { "trouble_open", mode = { "n", "i" } },
-        },
-      },
-    },
-  },
+require("mini.pick").setup({
+	mappings = {
+		down = { char = "<C-j>", func = function() vim.api.nvim_input("<C-n>") end },
+		up = { char = "<C-k>", func = function() vim.api.nvim_input("<C-p>") end },
+	},
 })
+require("mini.extra").setup()
+vim.ui.select = MiniPick.ui_select
 
+local pick = MiniPick.builtin
+local extra = MiniExtra.pickers
 local map = vim.keymap.set
-map("n", "<leader>ff", function() Snacks.picker.files() end, { desc = "Find files" })
-map("n", "<C-p>", function() Snacks.picker.git_files() end, { desc = "Git files" })
-map("n", "<leader>fg", function() Snacks.picker.recent() end, { desc = "Recent files" })
-map("n", "<leader>fb", function() Snacks.picker.buffers() end, { desc = "Buffers" })
-map("n", "<leader>lg", function() Snacks.picker.grep() end, { desc = "Live grep" })
-map("n", "<leader>sb", function() Snacks.picker.grep_buffers() end, { desc = "Search buffer" })
-map("n", "<leader>gc", function() Snacks.picker.git_log() end, { desc = "Git commits" })
-map("n", "<leader>gs", function() Snacks.picker.git_status() end, { desc = "Git status" })
-map("n", "<leader>gb", function() Snacks.picker.git_branches() end, { desc = "Git branches" })
-map("n", "<leader>sh", function() Snacks.picker.help() end, { desc = "Help pages" })
-map("n", "<leader>sk", function() Snacks.picker.keymaps() end, { desc = "Keymaps" })
-map("n", "<leader>sC", function() Snacks.picker.commands() end, { desc = "Commands" })
-map("n", "<leader>:", function() Snacks.picker.command_history() end, { desc = "Command history" })
-map("n", "<leader>sd", function() Snacks.picker.diagnostics_buffer() end, { desc = "Document diagnostics" })
-map("n", "<leader>sD", function() Snacks.picker.diagnostics() end, { desc = "Workspace diagnostics" })
-map("n", "<leader>fs", function() Snacks.picker.lsp_symbols() end, { desc = "LSP symbols" })
+
+map("n", "<leader>ff", pick.files, { desc = "Find files" })
+map("n", "<C-p>", extra.git_files, { desc = "Git files" })
+map("n", "<leader>fg", extra.oldfiles, { desc = "Recent files" })
+map("n", "<leader>fb", pick.buffers, { desc = "Buffers" })
+map("n", "<leader>lg", pick.grep_live, { desc = "Live grep" })
+map("n", "<leader>sb", function() extra.buf_lines({ scope = "current" }) end, { desc = "Search buffer" })
+map("n", "<leader>gc", extra.git_commits, { desc = "Git commits" })
+map("n", "<leader>gs", function() extra.git_files({ scope = "modified" }) end, { desc = "Git status" })
+map("n", "<leader>gb", extra.git_branches, { desc = "Git branches" })
+map("n", "<leader>sh", pick.help, { desc = "Help pages" })
+map("n", "<leader>sk", extra.keymaps, { desc = "Keymaps" })
+map("n", "<leader>sC", extra.commands, { desc = "Commands" })
+map("n", "<leader>:", function() extra.history({ scope = ":" }) end, { desc = "Command history" })
+map("n", "<leader>sd", function() extra.diagnostic({ scope = "current" }) end, { desc = "Document diagnostics" })
+map("n", "<leader>sD", function() extra.diagnostic({ scope = "all" }) end, { desc = "Workspace diagnostics" })
+map("n", "<leader>fs", function() extra.lsp({ scope = "document_symbol" }) end, { desc = "LSP symbols" })
+map("n", "<leader>fS", function() extra.lsp({ scope = "workspace_symbol" }) end, { desc = "Workspace symbols" })

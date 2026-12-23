@@ -23,29 +23,61 @@
     {
       pkgs,
       lib,
-      inputs',
       ...
     }:
     let
       baseSpecs = {
         everforest.data = pkgs.vimPlugins.everforest;
-        blink-cmp.data = pkgs.vimPlugins.blink-cmp;
-        friendly-snippets.data = pkgs.vimPlugins.friendly-snippets;
         mini-nvim.data = pkgs.vimPlugins.mini-nvim;
-        flash-nvim.data = pkgs.vimPlugins.flash-nvim;
         render-markdown-nvim.data = pkgs.vimPlugins.render-markdown-nvim;
-        undotree.data = pkgs.vimPlugins.undotree;
-        treesitter.data = pkgs.vimPlugins.nvim-treesitter.withAllGrammars;
-        conform-nvim.data = pkgs.vimPlugins.conform-nvim;
-        gitsigns-nvim.data = pkgs.vimPlugins.gitsigns-nvim;
+        treesitter.data = pkgs.vimPlugins.nvim-treesitter.withPlugins (
+          p: with p; [
+            bash
+            c
+            cmake
+            comment
+            cpp
+            css
+            diff
+            dockerfile
+            git_config
+            gitcommit
+            gitignore
+            go
+            gomod
+            hcl
+            helm
+            html
+            ini
+            java
+            javascript
+            jsdoc
+            json
+            kdl
+            lua
+            luadoc
+            make
+            markdown
+            markdown_inline
+            nix
+            python
+            query
+            regex
+            rust
+            sql
+            ssh_config
+            terraform
+            toml
+            tsx
+            typescript
+            vim
+            vimdoc
+            yaml
+          ]
+        );
         fidget-nvim.data = pkgs.vimPlugins.fidget-nvim;
         schemastore-nvim.data = pkgs.vimPlugins.SchemaStore-nvim;
         nvim-lspconfig.data = pkgs.vimPlugins.nvim-lspconfig;
-        trouble-nvim.data = pkgs.vimPlugins.trouble-nvim;
-        oil-nvim.data = pkgs.vimPlugins.oil-nvim;
-        snacks-nvim.data = pkgs.vimPlugins.snacks-nvim;
-        ansible-vim.data = pkgs.vimPlugins.ansible-vim;
-        showkeys.data = pkgs.vimPlugins.showkeys;
       };
 
       javaSpecs = {
@@ -55,38 +87,32 @@
       runtimeTools = with pkgs; [
         wl-clipboard
         ripgrep
+        git
         lua-language-server
         nixd
+        nixfmt
         typescript-language-server
         vscode-langservers-extracted
-        pyright
+        basedpyright
+        ruff
         gopls
         clang-tools
         rust-analyzer
-        haskell-language-server
-        ocamlPackages.ocaml-lsp
-        powershell-editor-services
-        powershell
-        cmake-language-server
         tofu-ls
         helm-ls
         yaml-language-server
         ansible-language-server
-        bicep-lsp
         postgres-language-server
-        black
-        isort
-        nixfmt-tree
-        ocamlformat
-        prettierd
-        eslint_d
-        stylua
+        bash-language-server
         shellcheck
+        dockerfile-language-server
+        docker-compose-language-service
+        ansible-lint
+        tflint
+        kubeconform
+        actionlint
+        stylua
         shfmt
-        shellharden
-        jq
-        bicep
-        rustfmt
       ];
 
       javaRuntimeTools = with pkgs; [
@@ -100,7 +126,6 @@
         }:
         inputs.wrappers.wrappers.neovim.wrap {
           inherit pkgs;
-          package = inputs'.neovim-nightly-overlay.packages.neovim;
           specs = baseSpecs // (lib.optionalAttrs java javaSpecs);
           runtimePkgs = runtimeTools ++ (lib.optionals java javaRuntimeTools);
           settings = {
@@ -109,7 +134,6 @@
           };
           info = {
             inherit java;
-            powershellBundlePath = "${pkgs.powershell-editor-services}/lib/powershell-editor-services";
           };
         };
     in

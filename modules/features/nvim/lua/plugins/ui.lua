@@ -1,5 +1,4 @@
 require("mini.icons").setup()
-require("mini.icons").mock_nvim_web_devicons()
 
 require("mini.notify").setup()
 vim.notify = require("mini.notify").make_notify()

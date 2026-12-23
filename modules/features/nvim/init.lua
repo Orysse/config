@@ -64,17 +64,14 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 	end,
 })
 
-vim.filetype.add({
-	extension = {
-		tf = "terraform",
-		tfvars = "terraform",
-		hcl = "terraform",
-	},
-})
+
+vim.cmd.packadd("netrw")
+map("n", "-", "<cmd>Explore<cr>", { desc = "File explorer" })
 
 local ok_info, nix_info = pcall(require, "nix-info")
 local is_java = ok_info and nix_info.info and nix_info.info.java or false
 
+require("plugins.filetypes")
 require("plugins.colorscheme")
 require("plugins.treesitter")
 require("plugins.lsp")
@@ -83,12 +80,10 @@ if is_java then
 end
 require("plugins.completion")
 require("plugins.formatting")
-require("plugins.git")
 require("plugins.editor")
 require("plugins.navigation")
-require("plugins.trouble")
 require("plugins.fidget")
 require("plugins.picker")
 require("plugins.ui")
-require("plugins.oil")
-require("plugins.showkeys")
+require("plugins.lint")
+require("plugins.review")
