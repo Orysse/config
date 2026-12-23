@@ -9,6 +9,11 @@
           "flakes"
         ];
         warn-dirty = false;
+        # root-equivalent: lets abel use untrusted substituters and set build options
+        trusted-users = [
+          "root"
+          "abel"
+        ];
         extra-substituters = [
           "https://nix-community.cachix.org"
           "https://s3.cri.epita.fr/cri-nix-cache.s3.cri.epita.fr"
