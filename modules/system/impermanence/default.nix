@@ -78,7 +78,6 @@
               ".local/state/wireplumber"
               ".local/state/poster"
               ".claude"
-              ".omo"
               ".tmux/resurrect"
               ".kube/configs"
               {

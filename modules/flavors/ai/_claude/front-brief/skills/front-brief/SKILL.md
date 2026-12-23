@@ -113,6 +113,6 @@ that were kept with their reason.
 ## 4. Hand off
 
 End with the next step, not a build. Suggest one build skill only (stacking design skills makes
-their rules clash): `frontend-design` for the build, then `impeccable` audit/critique and a
+their rules clash): `frontend-design` for the build, then a
 browser check at the breakpoints from round E. The build must read `BRIEF.md` and `DESIGN.md`
 first and treat them as the source of truth; any deviation is discussed, then written back.

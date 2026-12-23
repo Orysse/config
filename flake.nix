@@ -4,6 +4,8 @@
   inputs = {
     # System
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
+    # Temporary: claude-code from master (Opus 5.6 needs >= 2.1.354, unstable is at 2.1.347). Drop with the package line in flavors/ai once unstable catches up.
+    nixpkgs-claude.url = "github:nixos/nixpkgs/master";
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -29,26 +31,10 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    neovim-nightly-overlay = {
-      url = "github:nix-community/neovim-nightly-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
 
     # Claude Code plugins, pinned by commit (see modules/flavors/ai)
     claude-plugins-official = {
       url = "github:anthropics/claude-plugins-official/fa4eb54397ee2faccb6940512a19c017cb1337f3";
-      flake = false;
-    };
-    claude-code-ref = {
-      url = "github:anthropics/claude-code/26382c08758260c9f5deb2019d8fe851f89fa9ae";
-      flake = false;
-    };
-    anthropic-skills = {
-      url = "github:anthropics/skills/e4bb5d960d87126ff3b3a8af1a104b7db67560ba";
-      flake = false;
-    };
-    impeccable = {
-      url = "github:pbakaus/impeccable/89dd7ea1627fa5a68fc528212293fa9e46ee8972";
       flake = false;
     };
     egm = {

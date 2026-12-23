@@ -18,6 +18,11 @@
         inherit system;
         config.allowUnfreePredicate = pkg: lib.getName pkg == "claude-code";
       };
+      # Temporary, see nixpkgs-claude in flake.nix.
+      claudePkgs = import inputs.nixpkgs-claude {
+        inherit system;
+        config.allowUnfreePredicate = pkg: lib.getName pkg == "claude-code";
+      };
 
       # Hooks run outside the sandbox with the user's rights: keep them short,
       # offline, and pin their only dependencies (jq, grep, coreutils) here.
@@ -50,189 +55,24 @@
         ${builtins.readFile ./_claude/ui-check.sh}
       '';
 
-      # Local plugin written here (no third-party code): LSP servers from the store.
-      localLsp = pkgs.runCommand "local-lsp-plugin" { } ''
-        mkdir -p $out/.claude-plugin
-        cp ${
-          pkgs.writeText "plugin.json" (
-            builtins.toJSON {
-              name = "local-lsp";
-              version = "1.0.0";
-              description = "LSP servers (pyright, clangd, jdtls, nixd, bash, typescript, css, html) from the nix store";
-              author.name = "abel";
-              lspServers = {
-                pyright = {
-                  command = lib.getExe' pkgs.pyright "pyright-langserver";
-                  args = [ "--stdio" ];
-                  extensionToLanguage = {
-                    ".py" = "python";
-                    ".pyi" = "python";
-                  };
-                };
-                clangd = {
-                  command = lib.getExe' pkgs.clang-tools "clangd";
-                  args = [ "--background-index" ];
-                  extensionToLanguage = {
-                    ".c" = "c";
-                    ".h" = "c";
-                    ".cpp" = "cpp";
-                    ".cc" = "cpp";
-                    ".cxx" = "cpp";
-                    ".hpp" = "cpp";
-                    ".hxx" = "cpp";
-                  };
-                };
-                jdtls = {
-                  command = lib.getExe pkgs.jdt-language-server;
-                  extensionToLanguage.".java" = "java";
-                  startupTimeout = 120000;
-                };
-                nixd = {
-                  command = lib.getExe pkgs.nixd;
-                  extensionToLanguage.".nix" = "nix";
-                };
-                bash = {
-                  command = lib.getExe pkgs.bash-language-server;
-                  args = [ "start" ];
-                  extensionToLanguage = {
-                    ".sh" = "shellscript";
-                    ".bash" = "shellscript";
-                  };
-                };
-                typescript = {
-                  command = lib.getExe pkgs.typescript-language-server;
-                  args = [ "--stdio" ];
-                  extensionToLanguage = {
-                    ".ts" = "typescript";
-                    ".tsx" = "typescriptreact";
-                    ".js" = "javascript";
-                    ".jsx" = "javascriptreact";
-                    ".mjs" = "javascript";
-                  };
-                };
-                css = {
-                  command = lib.getExe' pkgs.vscode-langservers-extracted "vscode-css-language-server";
-                  args = [ "--stdio" ];
-                  extensionToLanguage = {
-                    ".css" = "css";
-                    ".scss" = "scss";
-                  };
-                };
-                html = {
-                  command = lib.getExe' pkgs.vscode-langservers-extracted "vscode-html-language-server";
-                  args = [ "--stdio" ];
-                  extensionToLanguage.".html" = "html";
-                };
-              };
-            }
-          )
-        } $out/.claude-plugin/plugin.json
-      '';
-
-      # Impeccable's design references and agents, without its hooks (they run on every edit)
-      # and without its launcher (it downloads an engine binary at run time). The skill falls
-      # back to reading the project directly; screenshots go through the Playwright MCP.
-      impeccable = pkgs.runCommand "impeccable-plugin" { } ''
-        cp -r ${inputs.impeccable}/plugin $out
-        chmod -R u+w $out
-        rm -r $out/hooks $out/skills/impeccable/scripts/impeccable $out/skills/impeccable/scripts/impeccable.cmd
-      '';
-
-      # Full Impeccable for claude-front: hooks and launcher kept, the engine pinned here and
-      # passed as IMPECCABLE_BIN so the launcher never downloads. The hash is the one in the
-      # repo's skills/impeccable/scripts/engine-checksums.txt for its VERSION; bump both together.
-      # Flat fetch (not executable = true, which hashes the NAR) so the hash matches the manifest.
-      impeccableEngine = pkgs.runCommand "impeccable-engine" { } ''
-        install -Dm755 ${
-          pkgs.fetchurl {
-            url = "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.32/impeccable-linux-x64";
-            sha256 = "739c719efdca8f93e0c7ce1499588c47d26bbde2f8bb63b093cd6a5ccf6a6913";
-          }
-        } $out/bin/impeccable
-      '';
-
-      plugins = imp: [
+      plugins = [
         inputs.ponytail
         inputs.egm
         inputs.humanizer
-        "${inputs.claude-plugins-official}/plugins/claude-md-management"
         "${inputs.claude-plugins-official}/plugins/frontend-design"
-        "${inputs.claude-plugins-official}/plugins/playground"
-        "${inputs.claude-plugins-official}/plugins/skill-creator"
-        imp
         ./_claude/front-brief
-        "${inputs.claude-plugins-official}/external_plugins/context7"
-        localLsp
       ];
-
-      secureProjectTemplate = pkgs.runCommand "secure-project-template" { } ''
-        mkdir -p $out
-        cp -rT ${./_claude/template} $out
-        chmod -R u+w $out
-        cp -r ${inputs.claude-code-ref}/.devcontainer $out/.devcontainer
-      '';
     in
     {
-      packages.omo = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
-        pname = "omo";
-        version = "5.1.58";
-
-        src = pkgs.fetchurl {
-          url = "https://github.com/code-yeongyu/oh-my-openagent/releases/download/v${finalAttrs.version}/omo-linux-x64";
-          hash = "sha256-V4L6PfHkB0k3VkHxUTBW3zYJyxy6yB6lsVPHOrcveFI=";
-        };
-
-        dontUnpack = true;
-        dontStrip = true;
-        dontPatchELF = true;
-
-        installPhase = ''
-          runHook preInstall
-          install -Dm755 $src $out/bin/omo
-          runHook postInstall
-        '';
-
-        meta = {
-          description = "OmO, an AI agent harness";
-          homepage = "https://github.com/code-yeongyu/oh-my-openagent";
-          mainProgram = "omo";
-          platforms = [ "x86_64-linux" ];
-        };
-      });
-
-      packages.new-secure-project = pkgs.writeShellApplication {
-        name = "new-secure-project";
-        text = ''
-          dest=''${1:?usage: new-secure-project <dir>}
-          if [ -e "$dest" ] && [ -n "$(ls -A "$dest")" ]; then
-            echo "new-secure-project: $dest exists and is not empty" >&2
-            exit 1
-          fi
-          mkdir -p "$dest"
-          cp -rT --no-preserve=mode,ownership ${secureProjectTemplate} "$dest"
-        '';
-      };
 
       # Claude Code, fully declared: settings, hooks, CLAUDE.md and plugins pinned
       # by flake.lock. Plugins are loaded with --plugin-dir, so nothing is
       # installed under ~/.claude/plugins and /plugin has no marketplace.
       packages.claude = inputs.wrappers.wrappers.claude-code.wrap {
         pkgs = unfreePkgs;
+        package = claudePkgs.claude-code;
 
-        pluginDirs = plugins impeccable;
-
-        # Remote MCP, nothing to pin or store: sign-in is OAuth 2.1 in the browser (/mcp in
-        # Claude Code), and the consent screen on trip.abe.lc picks the scopes.
-        mcpConfig.trek = {
-          type = "http";
-          url = "https://trip.abe.lc/mcp";
-        };
-
-        # Figma's hosted MCP, OAuth in the browser like trek. Starter plan: 20 tool calls a month.
-        mcpConfig.figma = {
-          type = "http";
-          url = "https://mcp.figma.com/mcp";
-        };
+        pluginDirs = plugins;
 
         # Browser for JS-only sites (hotel availability). Pinned by nixpkgs in flake.lock,
         # bundled Chromium; --isolated = throwaway in-memory profile, no saved logins or cookies.
@@ -242,14 +82,7 @@
           args = [ "--isolated" ];
         };
 
-        # NixOS / Home Manager / flake option lookups, so option names are checked, not guessed.
-        # No key; queries go to search.nixos.org, noogle, the NixOS wiki and related sites.
-        mcpConfig.nixos = {
-          type = "stdio";
-          command = lib.getExe pkgs.mcp-nixos;
-        };
-
-        # xdg-open for the MCP OAuth flow: without it the browser never opens (suffix: used only when the system has none).
+        # xdg-open for the login flow: without it the browser never opens (suffix: used only when the system has none).
         runtimePkgs = [ pkgs.xdg-utils ];
 
         flags."--append-system-prompt-file" = "${./_claude/CLAUDE.md}";
@@ -265,7 +98,8 @@
           theme = "dark";
 
           permissions = {
-            defaultMode = "default";
+            # The classifier reviews each action; claude-strict asks instead.
+            defaultMode = "auto";
             deny = [
               "Read(./.env)"
               "Read(./.env.*)"
@@ -285,7 +119,8 @@
           };
 
           sandbox = {
-            enabled = true;
+            # On in claude-strict only; the settings below apply there.
+            enabled = false;
             failIfUnavailable = true;
             # A failed command can be retried outside the sandbox, after a permission prompt.
             allowUnsandboxedCommands = true;
@@ -372,27 +207,12 @@
         };
       };
 
-      # Same config as `claude` (deny rules, hooks, plugins, MCP) but no bash sandbox and the
-      # auto permission mode (classifier reviews each action). For trusted, supervised runs only.
-      packages.claude-auto = self'.packages.claude.wrap {
-        binName = "claude-auto";
-        settings.sandbox.enabled = lib.mkForce false;
-        settings.permissions.defaultMode = lib.mkForce "auto";
-      };
-
-      # Same config as `claude` but no bash sandbox and the full Impeccable, whose hooks run its
-      # engine on every Edit/Write and at Stop. Permission prompts stay on: each command is reviewed.
-      packages.claude-front = self'.packages.claude.wrap {
-        binName = "claude-front";
-        pluginDirs = lib.mkForce (plugins "${inputs.impeccable}/plugin");
-        settings.env.IMPECCABLE_BIN = "${impeccableEngine}/bin/impeccable";
-        settings.sandbox.enabled = lib.mkForce false;
-      };
-
-      # Same config as `claude` (sandbox included) plus a deny on reading any *.log file.
-      packages.claude-nolog = self'.packages.claude.wrap {
-        binName = "claude-nolog";
-        settings.permissions.deny = [ "Read(**/*.log)" ];
+      # Same config as `claude` with the bash sandbox on and a prompt for each permission:
+      # for untrusted repos or content.
+      packages.claude-strict = self'.packages.claude.wrap {
+        binName = "claude-strict";
+        settings.sandbox.enabled = lib.mkForce true;
+        settings.permissions.defaultMode = lib.mkForce "default";
       };
     };
 
@@ -407,13 +227,9 @@
 
       environment.systemPackages = [
         self'.packages.claude
-        self'.packages.claude-auto
-        self'.packages.claude-front
-        self'.packages.claude-nolog
-        self'.packages.new-secure-project
+        self'.packages.claude-strict
         pkgs.nodejs
         pkgs.bun
-        self'.packages.omo
         pkgs.deepseek-harness
       ];
     }
