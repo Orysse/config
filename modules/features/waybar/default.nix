@@ -19,10 +19,8 @@ in
         wantedBy = [ "graphical-session.target" ];
         partOf = [ "graphical-session.target" ];
         after = [ "graphical-session.target" ];
-        # custom/wireguard runs ip and awk, custom/dnd runs makoctl; without them they vanish silently.
+        # custom/dnd runs makoctl; without it the module vanishes silently.
         path = with pkgs; [
-          iproute2
-          gawk
           mako
         ];
         serviceConfig = {
@@ -39,6 +37,55 @@ in
       cut = glyph: {
         format = glyph;
         tooltip = false;
+      };
+
+      # One JSON line: tunnel names for the bar, addresses, peers and routed networks for the tooltip.
+      # Routes come from every table: NetworkManager puts a full tunnel's default route in a policy table.
+      vpnStatus = pkgs.writeShellApplication {
+        name = "waybar-vpn";
+        runtimeInputs = [
+          pkgs.iproute2
+          pkgs.jq
+          pkgs.tailscale
+          pkgs.networkmanager
+        ];
+        text = ''
+          text=""
+          tip=""
+          nl=$'\n'
+          sep="<span color='#${palette.grey}'>  │  </span>"
+          wg_ico="${icon "purple" g.wireguard}"
+          ts_ico="${icon "purple" g.tailscale}"
+          ovpn_ico="${icon "purple" g.openvpn}"
+          vpn_ico="${icon "purple" g.vpn}"
+          # interface, name, icon, extra tooltip line; one call per tunnel.
+          add() {
+            local ifc=$1 name=$2 ico=$3 extra=$4 addr routes all=""
+            addr=$(ip -j addr show dev "$ifc" | jq -r '[.[].addr_info[] | select(.family == "inet") | "\(.local)/\(.prefixlen)"] | join("  ")')
+            # Tailscale's own 100.x peers and fd7a: addresses are noise, only subnets and default matter.
+            routes=$(ip -j route show table all dev "$ifc" | jq -r '[.[] | select((.type // "unicast") == "unicast") | .dst | select(startswith("fe80") or startswith("100.") or startswith("fd7a:") | not)] | unique | map(if . == "default" then "all traffic" else . end) | join("\n  ")')
+            if [[ $routes == *"all traffic"* ]]; then all=" all"; fi
+            text+="''${text:+$sep}$ico $name$all"
+            tip+="''${tip:+$nl$nl}$name  $addr$nl''${extra:+  $extra$nl}  ''${routes:-no route}"
+          }
+          for ifc in $(ip -j link show type wireguard | jq -r '.[].ifname'); do
+            add "$ifc" "''${ifc#wg-}" "$wg_ico" ""
+          done
+          # Operator mode (see thinkpadConfiguration.nix): works unprivileged. Stopped or logged out = hidden.
+          if ts=$(tailscale status --json 2>/dev/null) && [[ $(jq -r .BackendState <<<"$ts") == Running ]]; then
+            add tailscale0 tailscale "$ts_ico" "$(jq -r '"\([.Peer[]? | select(.Online)] | length)/\(.Peer | length) peers online"' <<<"$ts")"
+          fi
+          # Other NetworkManager VPNs (OpenVPN plugin, OpenConnect...), by their tunnel device.
+          while IFS=: read -r name type dev; do
+            [[ $type == vpn && -n $dev ]] || continue
+            svc=$(nmcli -g vpn.service-type connection show id "$name" 2>/dev/null || true)
+            if [[ $svc == *.openvpn ]]; then i=$ovpn_ico; else i=$vpn_ico; fi
+            add "$dev" "$name" "$i" ""
+          done < <(nmcli -t -f NAME,TYPE,DEVICE connection show --active)
+          # `check` is waybar's exec-if: show the module only when a tunnel is up.
+          if [[ ''${1:-} == check ]]; then [[ -n $text ]]; exit; fi
+          jq -nc --arg text "$text" --arg tip "$tip" '{text: $text, tooltip: $tip}'
+        '';
       };
     in
     {
@@ -64,7 +111,7 @@ in
           modules-right = [
             "custom/cut-r1"
             "custom/dnd"
-            "custom/wireguard"
+            "custom/vpn"
             "network"
             "custom/cut-r2"
             "wireplumber"
@@ -110,13 +157,13 @@ in
             tooltip = false;
           };
 
-          # Active WireGuard interfaces, wg- prefix dropped; hidden when none is up.
-          "custom/wireguard" = {
-            exec = "ip -o link show type wireguard 2>/dev/null | awk -F': ' '{sub(/^wg-/, \"\", $2); printf \"%s%s\", s, $2; s=\" \"} END {print \"\"}'";
-            exec-if = "ip -o link show type wireguard 2>/dev/null | grep -q .";
+          # Active WireGuard tunnels (wg- prefix dropped) and Tailscale; hidden when none is up. Hover for routes.
+          "custom/vpn" = {
+            exec = lib.getExe vpnStatus;
+            return-type = "json";
+            exec-if = "${lib.getExe vpnStatus} check";
             interval = 5;
-            format = "${icon "purple" g.vpn} {}";
-            tooltip = false;
+            format = "{}";
           };
 
           network = {

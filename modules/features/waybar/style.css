@@ -18,7 +18,7 @@ window#waybar {
 #workspaces,
 #mpris,
 #custom-dnd,
-#custom-wireguard,
+#custom-vpn,
 #network,
 #wireplumber,
 #battery,
@@ -38,7 +38,7 @@ window#waybar {
   background: @bg2;
 }
 #custom-dnd,
-#custom-wireguard,
+#custom-vpn,
 #network {
   background: @bg1;
 }
@@ -52,9 +52,12 @@ window#waybar {
 
 /* Values sharing a segment sit closer than segments do. */
 #custom-dnd,
-#custom-wireguard,
 #wireplumber {
   padding-right: 4px;
+}
+/* A group of its own, not a value of the wifi segment next to it. */
+#custom-vpn {
+  padding-right: 16px;
 }
 #network,
 #battery {

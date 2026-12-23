@@ -11,6 +11,7 @@
         menu-windows
         menu-audio
         menu-wifi
+        menu-vpn
         menu-notifications
         focus-or-spawn
         menu-music
@@ -148,6 +149,44 @@
               jq -r --argjson id "$id" '.[] | select(.id == $id) | "\(.summary)\n\(.body)"' <<<"$history" | wl-copy
               ;;
           esac
+        '';
+      };
+
+      # Toggles a NetworkManager WireGuard profile or Tailscale; ● = up, ○ = down.
+      packages.menu-vpn = pkgs.writeShellApplication {
+        name = "menu-vpn";
+        runtimeInputs = runtimeInputs ++ [
+          pkgs.networkmanager
+          pkgs.tailscale
+          pkgs.jq
+          pkgs.libnotify
+        ];
+        text = ''
+          active=$(nmcli -t -f NAME connection show --active)
+          ts_up=0
+          [[ $(tailscale status --json 2>/dev/null | jq -r '.BackendState // empty') == Running ]] && ts_up=1
+          list=$(
+            if ((ts_up)); then printf 'ts\t● tailscale\n'; else printf 'ts\t○ tailscale\n'; fi
+            nmcli -t -f NAME,TYPE connection show | while IFS=: read -r name type; do
+              [[ $type == wireguard || $type == vpn ]] || continue
+              if grep -Fxq -- "$name" <<<"$active"; then mark="●"; else mark="○"; fi
+              printf 'nm:%s\t%s %s\n' "$name" "$mark" "''${name#wg-}"
+            done
+          )
+          sel=$(fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'vpn › ' <<<"$list") || exit 0
+          case $sel in
+            ts) if ((ts_up)); then cmd=(tailscale down); else cmd=(tailscale up); fi ;;
+            nm:*)
+              name=''${sel#nm:}
+              if grep -Fxq -- "$name" <<<"$active"; then
+                cmd=(nmcli connection down id "$name")
+              else
+                cmd=(nmcli connection up id "$name")
+              fi
+              ;;
+            *) exit 0 ;;
+          esac
+          if ! out=$("''${cmd[@]}" 2>&1); then notify-send "vpn" "$out"; fi
         '';
       };
 
