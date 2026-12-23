@@ -2,9 +2,20 @@
 
 NixOS configuration for my `thinkpad`, built with the dendritic pattern (flake-parts + [import-tree](https://github.com/vic/import-tree)) instead of a hand-maintained module list.
 
-## Screenshot
+## Screenshots
 
-![tmux-nvim](./.github/screenshot.jpg)
+The playing album as the wallpaper (niri, waybar, poster):
+
+![Desktop with the album cover as wallpaper](./.github/desktop.jpg)
+
+Neovim with the diff overlay, next to a terminal:
+
+![Neovim diff overlay beside a terminal](./.github/tiled.jpg)
+
+The file picker:
+
+![Neovim file picker](./.github/picker.jpg)
+
 
 ## Structure
 
